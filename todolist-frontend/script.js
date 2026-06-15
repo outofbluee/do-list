@@ -7,8 +7,12 @@ let selectedPriority = 3;
 // Criar tarefa apertando enter
 inputName.addEventListener('keydown', function(event) {
     if (event.key === 'Enter') {
-        newTask();
-        inputName.focus();
+        if (inputDescription.value) {
+            newTask();
+            inputName.focus();
+        } else {
+            inputDescription.focus();
+        }
     }
 });
 
