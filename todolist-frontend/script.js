@@ -61,6 +61,7 @@ function newTask()
 
     Iname.value = ''
     Idescription.value = ''
+    setPriority(3);
 }
 
 function listarTodos() {
