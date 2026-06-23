@@ -45,7 +45,7 @@ function newTask()
             priority: selectedPriority
         };
 
-        fetch("http://localhost:8080/todos", {
+        fetch("http://localhost:8090/todos", {
             method: "POST",
             headers: {
                 "Content-Type": "application/json"
@@ -65,7 +65,7 @@ function newTask()
 }
 
 function listarTodos() {
-    fetch("http://localhost:8080/todos")
+    fetch("http://localhost:8090/todos")
         .then(res => res.json())
         .then(dados => {
             todos = dados;
@@ -123,7 +123,7 @@ function toggleDone(id) {
 
     todo.done = !todo.done;
 
-    fetch("http://localhost:8080/todos", {
+    fetch("http://localhost:8090/todos", {
         method: "PUT",
         headers: {
             "Content-Type": "application/json"
@@ -138,7 +138,7 @@ function toggleDone(id) {
 }
 
 function deleteTodo(id) {
-    fetch(`http://localhost:8080/todos/${id}`, {
+    fetch(`http://localhost:8090/todos/${id}`, {
         method: "DELETE",
     })
     .then(res => res.json())
