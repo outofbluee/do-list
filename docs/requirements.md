@@ -1,0 +1,67 @@
+# Requisitos do DO List
+
+O DO List é uma aplicação de gerenciamento de tarefas para uso pessoal e portfólio profissional. O escopo aprovado inclui o ciclo de vida das tarefas, a edição de seus dados, o acompanhamento de vencimentos e a publicação com acesso autenticado.
+
+O CP00 documenta o estado do projeto e o planejamento. Consulte a [arquitetura](architecture.md) para o comportamento observado e o [roadmap](roadmap.md) para a sequência de implementação.
+
+## Requisitos funcionais
+
+| ID | Requisito | Situação no código atual |
+| --- | --- | --- |
+| RF-01 | Criar tarefas. | Disponível no formulário e na API. O backend aceita a entidade enviada e ainda precisa garantir as regras de criação. |
+| RF-02 | Listar tarefas. | Disponível na interface e na API. |
+| RF-03 | Excluir tarefas. | Disponível na interface e na API. |
+| RF-04 | Concluir tarefas. | Disponível pelo controle de conclusão, que envia `done = true`. |
+| RF-05 | Reabrir tarefas. | Disponível pelo mesmo controle, que envia `done = false`. |
+| RF-06 | Definir prioridades. | Disponível na criação, com opções P1 a P3. O backend ainda precisa validar a faixa. |
+| RF-07 | Editar nome, descrição e prioridade. | Planejado. A API aceita a entidade inteira no `PUT`, mas a interface de edição e as garantias de negócio estão pendentes. |
+| RF-08 | Definir, alterar e remover a data de vencimento. | Planejado. |
+| RF-09 | Identificar tarefas atrasadas. | Planejado. |
+| RF-10 | Proteger o acesso ao sistema por autenticação. | Planejado. |
+
+## Requisitos não funcionais
+
+| ID | Requisito | Situação no código atual |
+| --- | --- | --- |
+| RNF-01 | Disponibilizar a aplicação pela internet. | Planejado. A configuração versionada é voltada para execução local. |
+| RNF-02 | Buscar uma solução de hospedagem gratuita. | Avaliação pendente. |
+| RNF-03 | Proteger credenciais e validar entradas. | Pendente. Há credenciais no código versionado e validação limitada ao formulário. |
+| RNF-04 | Manter uma arquitetura simples e organizada. | Em aplicação. O backend já possui controller, service e repository. |
+| RNF-05 | Adicionar testes automatizados relevantes. | Pendente. Existe um teste de carregamento de contexto. |
+| RNF-06 | Preservar a execução utilizando Docker. | Há Dockerfiles e configuração de orquestração com Docker Compose. |
+| RNF-07 | Avaliar e minimizar problemas de cold start. | Planejado. Depende de medições no ambiente hospedado. |
+| RNF-08 | Manter a interface responsiva e intuitiva. | O CSS permite quebra de linha no formulário. A experiência em telas pequenas e com diferentes formas de interação ainda precisa ser avaliada. |
+| RNF-09 | Preservar os novos dados entre reinicializações do ambiente de produção. | Planejado. O ambiente local usa um volume nomeado para o MySQL. |
+
+## Regras de negócio
+
+| ID | Regra aprovada |
+| --- | --- |
+| RN-01 | Toda tarefa deve possuir um nome válido. |
+| RN-02 | Uma tarefa recém-criada começa pendente. |
+| RN-03 | A descrição é opcional. |
+| RN-04 | A prioridade deve estar entre 1 e 3, inclusive. |
+| RN-05 | A data de vencimento é opcional. |
+| RN-06 | Datas de vencimento passadas são permitidas. |
+| RN-07 | Tarefas concluídas podem ser reabertas. |
+| RN-08 | Tarefas pendentes e concluídas podem ser editadas. |
+| RN-09 | Editar uma tarefa preserva seu estado de conclusão. |
+| RN-10 | Uma tarefa pendente com vencimento anterior à data atual é considerada atrasada. |
+| RN-11 | Uma tarefa concluída não é considerada atrasada. |
+| RN-12 | Uma tarefa sem vencimento não é considerada atrasada. |
+| RN-13 | Uma tarefa inexistente não pode ser editada. |
+
+## Decisões aprovadas
+
+- Manter dois estados de conclusão e representá-los com `boolean done`. Calcular o atraso a partir dos dados da tarefa e da data atual. Consulte a [máquina de estados](state-machine.md) e o [ADR 0001](adr/0001-task-state-model.md).
+- Dispensar a migração dos dados antigos do ambiente local. Preservar os novos dados em produção.
+- Exigir autenticação no sistema publicado.
+- Realizar o redesign visual posteriormente, com outra IA.
+
+## Decisões pendentes
+
+- Definir os critérios de validade do nome e o contrato de erros da API.
+- Avaliar `LocalDate` para o vencimento e definir o fuso de referência para a data atual.
+- Definir a estratégia de autenticação.
+- Comparar MySQL e PostgreSQL. A troca é permitida quando houver vantagens justificadas.
+- Avaliar hospedagem conjunta e separada, levando em conta custo, persistência e cold start.
