@@ -9,12 +9,25 @@
 ## Fluxo por checkpoint
 
 1. **Análise.** Ler a documentação e o código relevante. Identificar o comportamento vigente, as dependências e eventuais divergências com o planejamento.
-2. **Planejamento.** Registrar escopo, critérios de aceitação, riscos e validações previstas. Submeter mudanças de escopo ao proprietário e ao ChatGPT.
+2. **Planejamento.** Registrar escopo, critérios de aceitação, riscos e validações previstas. Selecionar a configuração recomendada para a tarefa do Codex. Submeter mudanças de escopo ao proprietário e ao ChatGPT.
 3. **Implementação.** Aplicar as mudanças aprovadas e preservar os fluxos existentes fora do escopo. Criar ou atualizar testes quando a tarefa alterar comportamento.
 4. **Auditoria.** Examinar `git status --short` e `git diff` antes de solicitar aprovação. Se houver mudanças no index, conferir também `git diff --cached`. Revisar arquivos novos ainda não rastreados pelo conteúdo integral ou com `git diff --no-index /dev/null <arquivo>`. Conferir requisitos, efeitos colaterais, segurança das configurações e pertinência de cada arquivo ao escopo.
 5. **Testes.** Executar as verificações relevantes ao checkpoint e registrar resultados, falhas e limitações. Em alterações documentais, verificar também links, referências técnicas, exemplos e diagramas.
 6. **Aprovação.** Entregar o relatório e disponibilizar todas as alterações para revisão. O proprietário e o ChatGPT avaliam o diff, os testes e os critérios de aceitação. Se a revisão pedir correções, atualizar a entrega e repetir as validações afetadas antes de obter aprovação.
 7. **Commit.** Após a aprovação da entrega e a autorização explícita do proprietário para o commit, incluir apenas os arquivos revisados e usar Conventional Commits. O push exige autorização explícita do proprietário para essa operação.
+
+## Seleção de modelo e esforço
+
+Toda tarefa enviada ao Codex deve informar o modelo recomendado, o esforço de raciocínio recomendado, a complexidade estimada e a justificativa da configuração.
+
+| Esforço | Quando usar |
+| --- | --- |
+| Low | Alterações textuais, renomeações não disruptivas e ajustes simples. |
+| Medium | Funcionalidades convencionais, CRUD, testes e documentação técnica. |
+| High | Autenticação, segurança, refatorações e infraestrutura complexa. |
+| Ultra ou equivalente | Problemas de elevada complexidade técnica. |
+
+Escolha a configuração mais econômica capaz de atender aos critérios de qualidade. Aumente o esforço quando a complexidade técnica justificar, por exemplo, pelo risco de regressão ou pela dificuldade de verificar o resultado. A quantidade de arquivos, por si só, é insuficiente para elevar o esforço.
 
 ## Conventional Commits
 

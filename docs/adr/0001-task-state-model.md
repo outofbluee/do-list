@@ -1,6 +1,6 @@
 # ADR 0001 — Representar o estado de conclusão com boolean done
 
-**Status** — Aceito como decisão de arquitetura. O CP00 aguarda revisão documental.
+**Status** — Aceito. Decisão aprovada no CP00.
 
 ## Contexto
 

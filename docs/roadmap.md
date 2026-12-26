@@ -4,8 +4,8 @@ Cada checkpoint segue o [processo de desenvolvimento](development-workflow.md). 
 
 | Checkpoint | Situação | Escopo e resultado esperado |
 | --- | --- | --- |
-| CP00 — Discovery & Planning | Aguardando revisão | Documentar requisitos, arquitetura existente e conceitual, máquinas de estados e processo de desenvolvimento. Registrar a decisão de manter `done`. |
-| CP01 — Rebranding | Planejado | Definir e alinhar o nome DO List nas referências do projeto e confirmar o endereço oficial do repositório. |
+| CP00 — Discovery & Planning | Concluído | Documentar requisitos, arquitetura existente e conceitual, máquinas de estados e processo de desenvolvimento. Registrar a decisão de manter `done`. |
+| CP01 — Rebranding | Concluído | Alinhar o nome DO List nas referências do projeto, confirmar a URL oficial e documentar a seleção de modelo e esforço para tarefas do Codex. |
 | CP02 — Technical Foundation | Planejado | Estabelecer a base para evolução da API, com validação de entradas, configuração de ambiente, tratamento de erros e testes relevantes. Preservar os fluxos existentes. |
 | CP03 — Task Editing | Planejado | Permitir a edição de nome, descrição e prioridade em tarefas existentes, pendentes e concluídas. Preservar `done` e tratar falhas na interface. |
 | CP04 — Due Dates | Planejado | Definir a representação e o fuso de referência do vencimento. Permitir definir, alterar e remover a data, aceitar datas passadas e identificar atraso pela regra derivada. |

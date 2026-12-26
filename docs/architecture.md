@@ -58,8 +58,8 @@ O datasource configurado aponta para `jdbc:mysql://mysql:3306/todolist` e usa a 
 
 ### Divergências, dívidas técnicas e riscos
 
-- O planejamento identifica o repositório como `outofbluee/do-list`. O remoto `origin` configurado e a instrução de clonagem no README apontam para `outofbluee/todolist-java`. A referência oficial deve ser confirmada no rebranding.
-- O README indica `localhost:8080` para a API. O Compose publica a porta `8090` no host e o JavaScript usa essa porta. O endereço fixo em `localhost` e a lista de origens locais do CORS precisam ser revistos para a publicação.
+- O CP01 confirmou `https://github.com/outofbluee/do-list.git` como URL oficial e atualizou a instrução de clonagem no README. No checkout revisado, o remoto `origin` ainda aponta para `outofbluee/todolist-java`.
+- O endereço da API fixado em `localhost:8090` no JavaScript e a lista de origens locais do CORS precisam ser revistos para a publicação. O README e o Compose usam a porta `8090` para acesso no host.
 - O formulário rejeita somente nome vazio e oferece prioridades de 1 a 3. O backend aceita `Todo` diretamente, sem validação explícita de nome ou prioridade. No `POST`, o fluxo padrão começa com `done = false`, mas a API aceita um valor de `done` enviado pelo cliente.
 - O `PUT` usa `save` sem verificar a existência da tarefa ou preservar explicitamente `done`, e o frontend envia uma cópia completa do objeto. Faltam as garantias de edição de RF-07, inclusive proteção contra sobrescrita de campos por uma edição concorrente. A interface também altera `done` em memória antes da resposta e os fluxos de mutação carecem de tratamento consistente de falhas.
 - Existem credenciais no Compose e nas propriedades do datasource, inclusive na configuração do healthcheck. O backend usa uma conta administrativa e o Compose publica a porta do banco no host. A API ainda não exige autenticação.

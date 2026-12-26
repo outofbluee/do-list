@@ -1,6 +1,16 @@
-# todolist-java
+# DO List
 
-Aplicação de gerenciamento de tarefas desenvolvida com:
+Aplicação de gerenciamento de tarefas para uso pessoal e portfólio profissional. A interface permite criar tarefas com prioridade, listar, concluir, reabrir e excluir tarefas.
+
+## Motivação
+
+Com o objetivo de adquirir experiência prática e aplicar meus conhecimentos em programação, surgiu a ideia de desenvolver minhas próprias ferramentas para auxiliar nas atividades do dia a dia.
+
+O DO List nasceu dessa iniciativa. Como já utilizava outras aplicações para organizar minhas tarefas, decidi desenvolver minha própria lista de tarefas, construindo uma ferramenta que atendesse às minhas necessidades e que eu pudesse utilizar diariamente.
+
+Além de ser uma ferramenta de uso pessoal, o projeto funciona como um ambiente de aprendizado contínuo, no qual posso explorar tecnologias, aplicar boas práticas de engenharia de software e evoluir minhas habilidades como desenvolvedor.
+
+## Stack
 
 * Spring Boot
 * MySQL
@@ -25,8 +35,8 @@ docker compose version
 ## Clonando o projeto
 
 ```bash
-git clone https://github.com/outofbluee/todolist-java.git
-cd todolist-java
+git clone https://github.com/outofbluee/do-list.git
+cd do-list
 ```
 
 ## Executando a aplicação
@@ -45,17 +55,10 @@ O Docker irá criar automaticamente:
 
 ## Acessando a aplicação
 
-Frontend:
-
-```text
-http://localhost:3000
-```
-
-Backend:
-
-```text
-http://localhost:8080
-```
+| Serviço | Endereço no host | Porta interna do contêiner |
+| --- | --- | --- |
+| Frontend | `http://localhost:3000` | `80` |
+| API do backend | `http://localhost:8090/todos` | `8080` |
 
 ## Parando a aplicação
 
@@ -64,6 +67,8 @@ docker compose down
 ```
 
 ## Removendo também os dados do banco
+
+**Atenção.** O comando `docker compose down -v` remove o volume do MySQL e apaga os dados persistidos nele.
 
 ```bash
 docker compose down -v
@@ -74,7 +79,17 @@ docker compose down -v
 ```text
 .
 ├── docker-compose.yml
+├── docs/
 ├── todolist-backend/
 ├── todolist-frontend/
 └── README.md
 ```
+
+## Documentação técnica
+
+- [Requisitos](docs/requirements.md)
+- [Arquitetura](docs/architecture.md)
+- [Máquinas de estados](docs/state-machine.md)
+- [Roadmap](docs/roadmap.md)
+- [Processo de desenvolvimento](docs/development-workflow.md)
+- [ADR 0001 — Modelo de conclusão de tarefas](docs/adr/0001-task-state-model.md)
