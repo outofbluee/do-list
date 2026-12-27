@@ -8,13 +8,13 @@ O CP00 documenta o estado do projeto e o planejamento. Consulte a [arquitetura](
 
 | ID | Requisito | Situação no código atual |
 | --- | --- | --- |
-| RF-01 | Criar tarefas. | Disponível no formulário e na API. O backend aceita a entidade enviada e ainda precisa garantir as regras de criação. |
+| RF-01 | Criar tarefas. | Disponível no formulário e na API. O backend valida os dados de entrada e sempre cria uma tarefa pendente com ID gerado na persistência. |
 | RF-02 | Listar tarefas. | Disponível na interface e na API. |
 | RF-03 | Excluir tarefas. | Disponível na interface e na API. |
 | RF-04 | Concluir tarefas. | Disponível pelo controle de conclusão, que envia `done = true`. |
 | RF-05 | Reabrir tarefas. | Disponível pelo mesmo controle, que envia `done = false`. |
-| RF-06 | Definir prioridades. | Disponível na criação, com opções P1 a P3. O backend ainda precisa validar a faixa. |
-| RF-07 | Editar nome, descrição e prioridade. | Planejado. A API aceita a entidade inteira no `PUT`, mas a interface de edição e as garantias de negócio estão pendentes. |
+| RF-06 | Definir prioridades. | Disponível na criação, com opções P1 a P3. O backend exige um inteiro nessa faixa no POST e no PUT. |
+| RF-07 | Editar nome, descrição e prioridade. | Planejado. O `PUT` provisório ainda recebe os dados completos da tarefa, incluindo `done`. A interface de edição e as garantias de negócio seguem pendentes. |
 | RF-08 | Definir, alterar e remover a data de vencimento. | Planejado. |
 | RF-09 | Identificar tarefas atrasadas. | Planejado. |
 | RF-10 | Proteger o acesso ao sistema por autenticação. | Planejado. |
@@ -25,9 +25,9 @@ O CP00 documenta o estado do projeto e o planejamento. Consulte a [arquitetura](
 | --- | --- | --- |
 | RNF-01 | Disponibilizar a aplicação pela internet. | Planejado. A configuração versionada é voltada para execução local. |
 | RNF-02 | Buscar uma solução de hospedagem gratuita. | Avaliação pendente. |
-| RNF-03 | Proteger credenciais e validar entradas. | Pendente. Há credenciais no código versionado e validação limitada ao formulário. |
+| RNF-03 | Proteger credenciais e validar entradas. | Em aplicação. A API valida os corpos de criação e atualização. A proteção das credenciais versionadas segue pendente. |
 | RNF-04 | Manter uma arquitetura simples e organizada. | Em aplicação. O backend já possui controller, service e repository. |
-| RNF-05 | Adicionar testes automatizados relevantes. | Em aplicação. A suíte cobre o carregamento do contexto, o service e a persistência JPA. |
+| RNF-05 | Adicionar testes automatizados relevantes. | Em aplicação. A suíte cobre o contexto, o service, a persistência JPA e o contrato HTTP com MockMvc. |
 | RNF-06 | Preservar a execução utilizando Docker. | Há Dockerfiles e configuração de orquestração com Docker Compose. |
 | RNF-07 | Avaliar e minimizar problemas de cold start. | Planejado. Depende de medições no ambiente hospedado. |
 | RNF-08 | Manter a interface responsiva e intuitiva. | O CSS permite quebra de linha no formulário. A experiência em telas pequenas e com diferentes formas de interação ainda precisa ser avaliada. |
@@ -37,10 +37,10 @@ O CP00 documenta o estado do projeto e o planejamento. Consulte a [arquitetura](
 
 | ID | Regra aprovada |
 | --- | --- |
-| RN-01 | Toda tarefa deve possuir um nome válido. |
+| RN-01 | O nome é obrigatório, tem até 255 caracteres e deve conter pelo menos um caractere que não seja espaço em branco. |
 | RN-02 | Uma tarefa recém-criada começa pendente. |
-| RN-03 | A descrição é opcional. |
-| RN-04 | A prioridade deve estar entre 1 e 3, inclusive. |
+| RN-03 | A descrição é opcional e aceita `null` ou texto vazio. Quando for texto, tem até 255 caracteres. |
+| RN-04 | A prioridade é obrigatória e deve ser um inteiro entre 1 e 3, inclusive. |
 | RN-05 | A data de vencimento é opcional. |
 | RN-06 | Datas de vencimento passadas são permitidas. |
 | RN-07 | Tarefas concluídas podem ser reabertas. |
@@ -60,7 +60,7 @@ O CP00 documenta o estado do projeto e o planejamento. Consulte a [arquitetura](
 
 ## Decisões pendentes
 
-- Definir os critérios de validade do nome e o contrato de erros da API.
+- Definir o contrato de erros da API.
 - Avaliar `LocalDate` para o vencimento e definir o fuso de referência para a data atual.
 - Definir a estratégia de autenticação.
 - Comparar MySQL e PostgreSQL. A troca é permitida quando houver vantagens justificadas.

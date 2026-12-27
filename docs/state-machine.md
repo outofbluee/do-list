@@ -4,9 +4,9 @@ Uma máquina de estados descreve como eventos mudam o estado de um objeto. Uma t
 
 ## Comportamento atual
 
-A entidade `Todo` persiste o campo `boolean done`. No fluxo da interface, a criação omite `done` e o Java usa `false` por padrão. Na lista, o controle de conclusão alterna `done` no objeto em memória e envia a entidade inteira em `PUT /todos`. A exclusão usa `DELETE /todos/{id}`.
+A entidade `Todo` persiste o campo `boolean done`. A API cria toda tarefa com `done = false`. Na lista, o controle de conclusão alterna `done` no objeto em memória e envia o objeto completo em `PUT /todos`, que exige `done` como booleano. A exclusão usa `DELETE /todos/{id}`.
 
-A API aceita a entidade diretamente em `POST` e `PUT`. O service usa a mesma operação de persistência nos dois casos, sem aplicar explicitamente as transições abaixo. Uma requisição de criação pode informar `done`, e o `PUT` pode alterar dados da tarefa sem as garantias previstas para o evento `EDIT`. A interface atual ainda carece de um fluxo de edição de dados e de vencimento.
+O controller valida DTOs distintos para `POST` e `PUT`. O service usa a mesma operação de persistência nos dois casos. O `PUT` provisório ainda pode alterar dados da tarefa junto com `done` e carece das garantias previstas para o evento `EDIT`. A interface atual ainda carece de um fluxo de edição de dados e de vencimento.
 
 ## Ciclo de vida planejado
 

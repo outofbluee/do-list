@@ -12,8 +12,12 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import br.com.drawbridge.todolist.dto.TodoCreateRequest;
+import br.com.drawbridge.todolist.dto.TodoResponse;
+import br.com.drawbridge.todolist.dto.TodoUpdateRequest;
 import br.com.drawbridge.todolist.model.entity.Todo;
 import br.com.drawbridge.todolist.model.service.TodoService;
+import jakarta.validation.Valid;
 
 @RestController
 @CrossOrigin(origins = {
@@ -32,23 +36,33 @@ public class TodoController {
 	}
 
 	@PostMapping
-	List<Todo> create(@RequestBody Todo todo) {
-		return todoService.create(todo);
+	List<TodoResponse> create(@Valid @RequestBody TodoCreateRequest request) {
+		var todo = new Todo(request.name(), request.description(), request.priority());
+		return toResponses(todoService.create(todo));
 	}
 
 	@GetMapping
-	List<Todo> list() {
-		return todoService.list();
+	List<TodoResponse> list() {
+		return toResponses(todoService.list());
 	}
 
 	@PutMapping
-	List<Todo> update(@RequestBody Todo todo) {
-		return todoService.update(todo);
+	List<TodoResponse> update(@Valid @RequestBody TodoUpdateRequest request) {
+		var todo = new Todo(request.name(), request.description(), request.priority());
+		todo.setId(request.id());
+		todo.setDone(request.done());
+		return toResponses(todoService.update(todo));
 	}
 
 	@DeleteMapping("/{id}")
-	List<Todo> delete(@PathVariable("id") Long id) {
-		return todoService.delete(id);
+	List<TodoResponse> delete(@PathVariable("id") Long id) {
+		return toResponses(todoService.delete(id));
 	}
 
+	private static List<TodoResponse> toResponses(List<Todo> todos) {
+		return todos.stream()
+				.map(todo -> new TodoResponse(todo.getId(), todo.getName(), todo.getDescription(),
+						todo.isDone(), todo.getPriority()))
+				.toList();
+	}
 }

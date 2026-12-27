@@ -26,7 +26,7 @@ flowchart LR
 | `todolist-frontend/style.css` | Define layout, estilos, indicador de conclusão e cores de prioridade. |
 | `todolist-frontend/script.js` | Mantém a lista em memória, renderiza os itens e usa `fetch` para criar, listar, alternar a conclusão e excluir. A criação envia nome, descrição e prioridade, com P3 como opção inicial. |
 | `TodolistApplication` | Inicializa a aplicação Spring Boot. |
-| `TodoController` | Expõe `/todos`, desserializa o corpo das mutações diretamente em `Todo` e delega ao service. Permite CORS para `http://localhost:3000`, `http://127.0.0.1:3000` e `http://127.0.0.1:5500`. |
+| `TodoController` | Expõe `/todos`, valida os DTOs de entrada com Jakarta Validation, mapeia os dados para `Todo` e converte o resultado do service em DTOs de resposta. Permite CORS para `http://localhost:3000`, `http://127.0.0.1:3000` e `http://127.0.0.1:5500`. |
 | `TodoService` | Persiste e remove tarefas via repository. Lista as tarefas em ordem crescente de `done`, `priority` e `name`, nessa sequência. |
 | `TodoRepository` | Estende `JpaRepository<Todo, Long>` e usa suas operações de persistência. |
 | `Todo` e MySQL | A entidade JPA mapeia a tabela `todos` com `id` (`Long`, gerado por `IDENTITY`), `name` e `description` (`String`), `done` (`boolean`) e `priority` (`int`). |
@@ -38,9 +38,13 @@ O Nginx serve os arquivos estáticos ao navegador. O JavaScript chama a API dire
 | Método e rota | Entrada | Comportamento atual |
 | --- | --- | --- |
 | `GET /todos` | Sem corpo. | Lista as tarefas ordenadas. |
-| `POST /todos` | JSON desserializado em `Todo`. | Executa `save(todo)` e retorna a lista ordenada. |
-| `PUT /todos` | JSON desserializado em `Todo`, com `id` no corpo no fluxo da interface. | Executa `save(todo)` e retorna a lista ordenada. A interface usa esse endpoint para alternar `done`, enviando o objeto inteiro. |
+| `POST /todos` | `TodoCreateRequest` com `name`, `description` opcional e `priority`. | Cria uma entidade sem ID vindo do cliente e com `done = false`. Retorna a lista ordenada. |
+| `PUT /todos` | `TodoUpdateRequest` com `id`, `name`, `description` opcional, `done` e `priority`. | Contrato provisório até o CP02.4. Envia os campos validados ao service, que usa `save`. A interface usa a operação para concluir e reabrir tarefas enviando o objeto inteiro. |
 | `DELETE /todos/{id}` | `id` no caminho. | Executa `deleteById(id)` e retorna a lista ordenada. |
+
+Os quatro endpoints respondem com HTTP 200 e uma lista de `TodoResponse` no sucesso. Cada item mantém `id` e `priority` como números, `name` como texto, `description` como texto ou `null` e `done` como booleano. O mapeamento preserva descrições vazias e a ordem entregue pelo service.
+
+Nos dois DTOs de entrada, o Jackson ignora campos desconhecidos, incluindo `id` e `done` no POST. Para campos conhecidos, nome e descrição usam strings JSON, ID e prioridade usam números JSON inteiros e `done` usa booleano JSON. Valores como `"2"`, `1.5` e `2.0` são rejeitados como prioridades. A descrição pode ser omitida ou ser `null`. O Spring MVC devolve HTTP 400 para JSON inválido, tipos incompatíveis ou violações das [regras de entrada](requirements.md#regras-de-negócio). A validação ocorre antes da chamada ao service. Um ID positivo satisfaz o formato exigido pelo PUT. A verificação de existência da tarefa depende do estado persistido e segue pendente.
 
 ### Docker e configuração do banco
 
@@ -58,12 +62,14 @@ Antes do CP02.1, a suíte continha apenas o teste de contexto. A configuração 
 
 No CP02.1, o teste de contexto e os testes JPA passaram com o perfil `test` e bancos H2 em memória, sem depender de MySQL ou Docker. A suíte também cobre o `TodoService` com JUnit e Mockito, sem carregar o Spring nos testes unitários. Consulte os [testes do backend](../todolist-backend/README.md#testes-do-backend) para o comando de execução e os limites da cobertura com H2.
 
+No CP02.2, os testes com MockMvc verificam a estrutura e a ordem das respostas de sucesso, os campos mapeados para o service, os limites de validação, os tipos JSON e a rejeição de requisições inválidas antes da chamada ao service.
+
 ### Divergências, dívidas técnicas e riscos
 
 - O CP01 confirmou `https://github.com/outofbluee/do-list.git` como URL oficial, atualizou a instrução de clonagem no README e corrigiu o endereço do remoto `origin` local.
 - O endereço da API fixado em `localhost:8090` no JavaScript e a lista de origens locais do CORS precisam ser revistos para a publicação. O README e o Compose usam a porta `8090` para acesso no host.
-- O formulário rejeita somente nome vazio e oferece prioridades de 1 a 3. O backend aceita `Todo` diretamente, sem validação explícita de nome ou prioridade. No `POST`, o fluxo padrão começa com `done = false`, mas a API aceita um valor de `done` enviado pelo cliente.
-- O `PUT` usa `save` sem verificar a existência da tarefa ou preservar explicitamente `done`, e o frontend envia uma cópia completa do objeto. Faltam as garantias de edição de RF-07, inclusive proteção contra sobrescrita de campos por uma edição concorrente. A interface também altera `done` em memória antes da resposta e os fluxos de mutação carecem de tratamento consistente de falhas.
+- O formulário rejeita somente nome vazio e oferece prioridades de 1 a 3. A API aplica os limites de entrada e devolve HTTP 400 pelo mecanismo padrão do Spring MVC. A interface ainda carece de tratamento consistente dessas falhas, e o formato de erro será definido no CP02.3.
+- O `PUT` usa `save` sem verificar a existência da tarefa. O frontend envia uma cópia completa do objeto e altera `done` em memória antes da resposta. A semântica de idempotência e a separação das operações de edição, conclusão e reabertura seguem para o CP02.4. Para RF-07, ainda falta garantir que a edição preserve `done` e evitar sobrescritas em edições concorrentes.
 - Existem credenciais no Compose e nas propriedades do datasource, inclusive na configuração do healthcheck. O backend usa uma conta administrativa e o Compose publica a porta do banco no host. A API ainda não exige autenticação.
 - O frontend insere nome e descrição em `innerHTML`, o que permite que conteúdo de tarefa seja interpretado como HTML. O controle de conclusão é focalizável e tem ação por clique, mas carece de tratamento de teclado. O botão de exclusão depende de `hover` para ficar visível.
 - A atualização automática do esquema e o empacotamento da imagem sem executar a suíte são pontos a endereçar antes de usar a configuração em produção.
