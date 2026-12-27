@@ -27,7 +27,7 @@ O CP00 documenta o estado do projeto e o planejamento. Consulte a [arquitetura](
 | RNF-02 | Buscar uma solução de hospedagem gratuita. | Avaliação pendente. |
 | RNF-03 | Proteger credenciais e validar entradas. | Pendente. Há credenciais no código versionado e validação limitada ao formulário. |
 | RNF-04 | Manter uma arquitetura simples e organizada. | Em aplicação. O backend já possui controller, service e repository. |
-| RNF-05 | Adicionar testes automatizados relevantes. | Pendente. Existe um teste de carregamento de contexto. |
+| RNF-05 | Adicionar testes automatizados relevantes. | Em aplicação. A suíte cobre o carregamento do contexto, o service e a persistência JPA. |
 | RNF-06 | Preservar a execução utilizando Docker. | Há Dockerfiles e configuração de orquestração com Docker Compose. |
 | RNF-07 | Avaliar e minimizar problemas de cold start. | Planejado. Depende de medições no ambiente hospedado. |
 | RNF-08 | Manter a interface responsiva e intuitiva. | O CSS permite quebra de linha no formulário. A experiência em telas pequenas e com diferentes formas de interação ainda precisa ser avaliada. |
