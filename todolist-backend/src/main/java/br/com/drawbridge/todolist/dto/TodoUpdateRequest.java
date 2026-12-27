@@ -13,13 +13,17 @@ import tools.jackson.databind.annotation.JsonDeserialize;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record TodoUpdateRequest(
 		@JsonDeserialize(using = TodoRequestDeserializers.LongValue.class)
-		@NotNull @Positive Long id,
+		@NotNull(message = "ID is required.")
+		@Positive(message = "ID must be positive.") Long id,
 		@JsonDeserialize(using = TodoRequestDeserializers.TextValue.class)
-		@NotBlank @Size(max = 255) String name,
+		@NotBlank(message = "Name must not be blank.")
+		@Size(max = 255, message = "Name must be at most 255 characters.") String name,
 		@JsonDeserialize(using = TodoRequestDeserializers.TextValue.class)
-		@Size(max = 255) String description,
+		@Size(max = 255, message = "Description must be at most 255 characters.") String description,
 		@JsonDeserialize(using = TodoRequestDeserializers.BooleanValue.class)
-		@NotNull Boolean done,
+		@NotNull(message = "Done is required.") Boolean done,
 		@JsonDeserialize(using = TodoRequestDeserializers.IntValue.class)
-		@NotNull @Min(1) @Max(3) Integer priority) {
+		@NotNull(message = "Priority is required.")
+		@Min(value = 1, message = "Priority must be at least 1.")
+		@Max(value = 3, message = "Priority must be at most 3.") Integer priority) {
 }

@@ -25,7 +25,7 @@ O CP00 documenta o estado do projeto e o planejamento. Consulte a [arquitetura](
 | --- | --- | --- |
 | RNF-01 | Disponibilizar a aplicação pela internet. | Planejado. A configuração versionada é voltada para execução local. |
 | RNF-02 | Buscar uma solução de hospedagem gratuita. | Avaliação pendente. |
-| RNF-03 | Proteger credenciais e validar entradas. | Em aplicação. A API valida os corpos de criação e atualização. A proteção das credenciais versionadas segue pendente. |
+| RNF-03 | Proteger credenciais e validar entradas. | Em aplicação. A API valida os corpos de criação e atualização e usa [respostas padronizadas de erro](api-errors.md) para as falhas cobertas. A proteção das credenciais versionadas segue pendente. |
 | RNF-04 | Manter uma arquitetura simples e organizada. | Em aplicação. O backend já possui controller, service e repository. |
 | RNF-05 | Adicionar testes automatizados relevantes. | Em aplicação. A suíte cobre o contexto, o service, a persistência JPA e o contrato HTTP com MockMvc. |
 | RNF-06 | Preservar a execução utilizando Docker. | Há Dockerfiles e configuração de orquestração com Docker Compose. |
@@ -60,7 +60,6 @@ O CP00 documenta o estado do projeto e o planejamento. Consulte a [arquitetura](
 
 ## Decisões pendentes
 
-- Definir o contrato de erros da API.
 - Avaliar `LocalDate` para o vencimento e definir o fuso de referência para a data atual.
 - Definir a estratégia de autenticação.
 - Comparar MySQL e PostgreSQL. A troca é permitida quando houver vantagens justificadas.

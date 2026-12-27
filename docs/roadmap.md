@@ -21,7 +21,7 @@ Cada checkpoint segue o [processo de desenvolvimento](development-workflow.md). 
 | --- | --- |
 | CP02.1 — Testing Foundation | Concluído |
 | CP02.2 — DTOs & Validation | Concluído |
-| CP02.3 — Exception Handling | Planejado |
+| CP02.3 — Exception Handling | Concluído |
 | CP02.4 — REST API & Business Rules | Planejado |
 | CP02.5 — Frontend Integration | Planejado |
 | CP02.6 — Environment Configuration | Planejado |
