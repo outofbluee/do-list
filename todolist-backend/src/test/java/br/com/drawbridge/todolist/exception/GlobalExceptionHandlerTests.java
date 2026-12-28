@@ -11,11 +11,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
@@ -107,6 +109,59 @@ class GlobalExceptionHandlerTests {
 				"INVALID_PARAMETER", "A request parameter is invalid.")
 				.andExpect(jsonPath("$.errors").doesNotHaveJsonPath());
 		verifyNoInteractions(service);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"abc", "0x10", "1 2", " ", "9223372036854775808", "0", "-1"})
+	void rejectsInvalidIdsBeforeAccessingTasks(String id) throws Exception {
+		var path = "/todos/" + id;
+		var edit = patch(path).contentType(MediaType.APPLICATION_JSON).content("""
+				{"name":"Task","priority":1}
+				""");
+		var done = patch(path + "/done").contentType(MediaType.APPLICATION_JSON).content("{\"done\":true}");
+		for (var request : List.of(edit, done, delete(path))) {
+			var result = mvc.perform(request);
+			expectProblem(result, HttpStatus.BAD_REQUEST, result.andReturn().getRequest().getRequestURI(),
+					"INVALID_PARAMETER", "A request parameter is invalid.")
+					.andExpect(jsonPath("$.errors").doesNotHaveJsonPath());
+		}
+		verifyNoInteractions(service);
+	}
+
+	@Test
+	void editPreservesAllFieldErrorsWhenPathIdIsValid() throws Exception {
+		var result = mvc.perform(patch("/todos/5").contentType(MediaType.APPLICATION_JSON).content("""
+				{"name":"  ","priority":0}
+				"""));
+
+		expectProblem(result, HttpStatus.BAD_REQUEST, "/todos/5", "VALIDATION_ERROR", "One or more fields are invalid.")
+				.andExpect(jsonPath("$.errors", containsInAnyOrder(
+						Map.of("field", "name", "message", "Name must not be blank."),
+						Map.of("field", "priority", "message", "Priority must be at least 1."))));
+		verifyNoInteractions(service);
+	}
+
+	@Test
+	void missingTaskReturnsDomainProblemForEveryExistingTaskOperation(CapturedOutput output) throws Exception {
+		when(service.edit(5L, "Task", null, 1)).thenThrow(new TodoNotFoundException());
+		when(service.setDone(5L, true)).thenThrow(new TodoNotFoundException());
+		when(service.updateLegacy(5L, "Task", null, true, 1)).thenThrow(new TodoNotFoundException());
+		when(service.delete(5L)).thenThrow(new TodoNotFoundException());
+
+		var edit = patch("/todos/5").contentType(MediaType.APPLICATION_JSON).content("""
+				{"name":"Task","priority":1}
+				""");
+		var done = patch("/todos/5/done").contentType(MediaType.APPLICATION_JSON).content("{\"done\":true}");
+		var legacy = put("/todos").contentType(MediaType.APPLICATION_JSON).content("""
+				{"id":5,"name":"Task","priority":1,"done":true}
+				""");
+		for (var request : List.of(edit, done, legacy, delete("/todos/5"))) {
+			var result = mvc.perform(request.queryParam("token", "private-query"));
+			expectProblem(result, HttpStatus.NOT_FOUND, result.andReturn().getRequest().getRequestURI(),
+					"TODO_NOT_FOUND", "The requested task was not found.")
+					.andExpect(jsonPath("$.errors").doesNotHaveJsonPath());
+		}
+		assertThat(output.getAll()).doesNotContain("Unexpected exception while handling an MVC request");
 	}
 
 	@Test

@@ -18,7 +18,8 @@ As falhas cobertas pelo tratamento MVC usam `ProblemDetail` com `Content-Type: a
 | --- | --- | --- |
 | 400 | `VALIDATION_ERROR` | O corpo foi lido, mas viola restrições do DTO. |
 | 400 | `INVALID_REQUEST_BODY` | Corpo ausente, JSON malformado ou tipos JSON incompatíveis. Uma prioridade fracionária pertence a esta categoria. |
-| 400 | `INVALID_PARAMETER` | A conversão de um parâmetro da requisição falhou, como em `DELETE /todos/abc`. |
+| 400 | `INVALID_PARAMETER` | O ID no caminho de PATCH ou DELETE falhou na conversão para `Long` ou é zero ou negativo. |
+| 404 | `TODO_NOT_FOUND` | A tarefa exigida pelo PATCH, PUT legado ou DELETE está ausente. |
 | 404 | `RESOURCE_NOT_FOUND` | O MVC não encontrou a rota ou o recurso HTTP. |
 | 405 | `METHOD_NOT_ALLOWED` | A rota não aceita o método informado. O cabeçalho `Allow` informa os métodos permitidos. |
 | 415 | `UNSUPPORTED_MEDIA_TYPE` | O formato do corpo não é aceito. Os cabeçalhos pertinentes do Spring, como `Accept`, são preservados. |
@@ -55,10 +56,23 @@ Um `POST /todos` com prioridade `1.5` recebe HTTP 400.
 }
 ```
 
+Um `PATCH /todos/42/done` com `{"done":true}` para uma tarefa ausente recebe HTTP 404.
+
+```json
+{
+  "type": "about:blank",
+  "title": "Not Found",
+  "status": 404,
+  "detail": "The requested task was not found.",
+  "instance": "/todos/42/done",
+  "code": "TODO_NOT_FOUND"
+}
+```
+
 ## Integração e limites
 
 - Verifique primeiro o status HTTP e o `Content-Type`. As respostas HTTP 200 de tarefas continuam sendo listas JSON.
 - Use `code` nas decisões do cliente. Exiba `detail` ou `errors[].message` como texto e associe as violações a seus campos por `errors[].field`.
 - Preveja uma mensagem genérica no cliente quando o servidor ou um intermediário devolver um erro fora deste contrato.
 - O tratamento se aplica aos erros especificados da camada MVC. Outros erros MVC, como HTTP 406, seguem o tratamento do Spring. Falhas de inicialização, de filtros e de respostas já enviadas ficam fora da garantia do contrato.
-- `RESOURCE_NOT_FOUND` diz respeito ao roteamento HTTP. A verificação de existência de tarefas e o código de negócio `TODO_NOT_FOUND` estão previstos para o CP02.4.
+- `RESOURCE_NOT_FOUND` indica ausência da rota ou do recurso HTTP. `TODO_NOT_FOUND` indica que o service consultou um ID válido e a tarefa estava ausente, inclusive na repetição de uma exclusão. O ID do PUT legado é validado no corpo e segue os códigos de erros de entrada dos DTOs.

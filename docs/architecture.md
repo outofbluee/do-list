@@ -26,8 +26,8 @@ flowchart LR
 | `todolist-frontend/style.css` | Define layout, estilos, indicador de conclusão e cores de prioridade. |
 | `todolist-frontend/script.js` | Mantém a lista em memória, renderiza os itens e usa `fetch` para criar, listar, alternar a conclusão e excluir. A criação envia nome, descrição e prioridade, com P3 como opção inicial. |
 | `TodolistApplication` | Inicializa a aplicação Spring Boot. |
-| `TodoController` | Expõe `/todos`, valida os DTOs de entrada com Jakarta Validation, mapeia os dados para `Todo` e converte o resultado do service em DTOs de resposta. Permite CORS para `http://localhost:3000`, `http://127.0.0.1:3000` e `http://127.0.0.1:5500`. |
-| `TodoService` | Persiste e remove tarefas via repository. Lista as tarefas em ordem crescente de `done`, `priority` e `name`, nessa sequência. |
+| `TodoController` | Expõe `/todos`, valida os DTOs de entrada com Jakarta Validation, passa os campos validados ao service e converte as entidades retornadas em DTOs de resposta. Permite CORS para `http://localhost:3000`, `http://127.0.0.1:3000` e `http://127.0.0.1:5500`. |
+| `TodoService` | Controla o ciclo de vida das tarefas e delimita as transações de leitura e escrita. Lista as tarefas em ordem crescente de `done`, `priority` e `name`, nessa sequência. |
 | `TodoRepository` | Estende `JpaRepository<Todo, Long>` e usa suas operações de persistência. |
 | `Todo` e MySQL | A entidade JPA mapeia a tabela `todos` com `id` (`Long`, gerado por `IDENTITY`), `name` e `description` (`String`), `done` (`boolean`) e `priority` (`int`). |
 
@@ -39,14 +39,26 @@ O Nginx serve os arquivos estáticos ao navegador. O JavaScript chama a API dire
 | --- | --- | --- |
 | `GET /todos` | Sem corpo. | Lista as tarefas ordenadas. |
 | `POST /todos` | `TodoCreateRequest` com `name`, `description` opcional e `priority`. | Cria uma entidade sem ID vindo do cliente e com `done = false`. Retorna a lista ordenada. |
-| `PUT /todos` | `TodoUpdateRequest` com `id`, `name`, `description` opcional, `done` e `priority`. | Contrato provisório até o CP02.4. Envia os campos validados ao service, que usa `save`. A interface usa a operação para concluir e reabrir tarefas enviando o objeto inteiro. |
-| `DELETE /todos/{id}` | `id` no caminho. | Executa `deleteById(id)` e retorna a lista ordenada. |
+| `PATCH /todos/{id}` | `TodoEditRequest` com `name`, `description` opcional e `priority`. | Edita os três atributos de uma tarefa pendente ou concluída e preserva `done`. |
+| `PATCH /todos/{id}/done` | `TodoDoneRequest` com `done` obrigatório. | Define explicitamente a conclusão ou a reabertura, preservando todos os outros campos. Repetir o estado atual tem sucesso sem nova escrita. |
+| `PUT /todos` (legado) | `TodoUpdateRequest` com `id`, `name`, `description` opcional, `done` e `priority`. | Atualiza os atributos e o estado da tarefa existente em uma única operação. O frontend atual ainda envia o objeto inteiro. |
+| `DELETE /todos/{id}` | `id` no caminho. | Remove a tarefa encontrada, pendente ou concluída. Repetir a exclusão retorna HTTP 404 e mantém a tarefa ausente. |
 
-Os quatro endpoints respondem com HTTP 200 e uma lista de `TodoResponse` no sucesso. Cada item mantém `id` e `priority` como números, `name` como texto, `description` como texto ou `null` e `done` como booleano. O mapeamento preserva descrições vazias e a ordem entregue pelo service.
+Os seis endpoints respondem com HTTP 200 e uma lista de `TodoResponse` no sucesso. Cada item mantém `id` e `priority` como números, `name` como texto, `description` como texto ou `null` e `done` como booleano. O mapeamento preserva descrições vazias e a ordem entregue pelo service.
 
-Nos dois DTOs de entrada, o Jackson ignora campos desconhecidos, incluindo `id` e `done` no POST. Para campos conhecidos, nome e descrição usam strings JSON, ID e prioridade usam números JSON inteiros e `done` usa booleano JSON. Valores como `"2"`, `1.5` e `2.0` são rejeitados como prioridades. A descrição pode ser omitida ou ser `null`. A validação das [regras de entrada](requirements.md#regras-de-negócio) ocorre antes da chamada ao service. Um ID positivo satisfaz o formato exigido pelo PUT. A verificação de existência da tarefa depende do estado persistido e segue pendente.
+Nos DTOs de entrada, o Jackson ignora campos desconhecidos, incluindo `id` e `done` no POST. Para campos conhecidos, nome e descrição usam strings JSON, ID e prioridade usam números JSON inteiros e `done` usa booleano JSON. Valores como `"2"`, `1.5` e `2.0` são rejeitados como prioridades. A descrição pode ser omitida ou ser `null`. A validação das [regras de entrada](requirements.md#regras-de-negócio) ocorre antes da chamada ao service.
+
+Os dois PATCH recebem `application/json`. A edição substitui o conjunto completo de atributos editáveis. Omitir `description` ou enviar `null` limpa a descrição, enquanto `""` mantém a string vazia. A operação tem formato próprio, sem semântica de JSON Merge Patch. Os dois PATCH usam o ID do caminho e ignoram campos externos ao respectivo DTO. A mudança de estado é idempotente porque o cliente envia o valor desejado em vez de solicitar uma inversão. [RFC 5789, seção 2](https://www.rfc-editor.org/rfc/rfc5789.html#section-2) · [RFC 9110, seção 9.2.2](https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.2)
+
+PATCH e DELETE exigem um `Long` decimal positivo no caminho. O binder local de `id` rejeita espaços e notação hexadecimal. Um ID inválido resulta em HTTP 400 com `INVALID_PARAMETER`. O PUT legado mantém a validação do ID no corpo. Após a validação, o service chama `findById` e lança `TodoNotFoundException` quando a tarefa está ausente. O handler converte essa exceção em HTTP 404 com `TODO_NOT_FOUND`.
 
 O `GlobalExceptionHandler` estende o handler padrão do Spring MVC para definir respostas `ProblemDetail` nos erros de entrada, roteamento e media type cobertos. Um advice de menor precedência registra falhas inesperadas e devolve HTTP 500 com mensagem genérica. Os códigos públicos, os cabeçalhos preservados e os limites constam no [contrato de erros da API](api-errors.md).
+
+### Transações do TodoService
+
+Cada operação de escrita usa `@Transactional`. A criação constrói uma nova entidade pendente sem ID e chama `save` para persistir o novo registro. A edição, a alteração de estado e o PUT legado modificam a entidade gerenciada obtida na transação. O Hibernate detecta as mudanças por dirty checking. A exclusão passa a entidade encontrada para `delete`.
+
+A consulta ordenada após a mutação participa da mesma transação. O flush automático sincroniza as alterações da tabela antes da consulta. Uma falha de execução na escrita ou na consulta final provoca rollback. Quando chamada diretamente, a listagem usa `@Transactional(readOnly = true)`. [Transações no Spring Data JPA](https://docs.spring.io/spring-data/jpa/reference/jpa/transactions.html)
 
 ### Docker e configuração do banco
 
@@ -68,19 +80,22 @@ No CP02.2, os testes com MockMvc verificam a estrutura e a ordem das respostas d
 
 No CP02.3, os testes com MockMvc também verificam os campos de `ProblemDetail`, todas as violações de campo, a preservação de cabeçalhos HTTP e a ausência de detalhes internos nas respostas padronizadas.
 
+No CP02.4, os testes unitários verificam a criação no service, a busca por ID e as regras de transição. MockMvc cobre os dois PATCH, a compatibilidade do PUT, erros e preflight CORS. Os testes de integração em H2 chamam o service gerenciado pelo Spring sem uma transação externa do teste, consultam os registros após o retorno e verificam rollback em falhas de escrita e de consulta.
+
 ### Divergências, dívidas técnicas e riscos
 
 - O CP01 confirmou `https://github.com/outofbluee/do-list.git` como URL oficial, atualizou a instrução de clonagem no README e corrigiu o endereço do remoto `origin` local.
 - O endereço da API fixado em `localhost:8090` no JavaScript e a lista de origens locais do CORS precisam ser revistos para a publicação. O README e o Compose usam a porta `8090` para acesso no host.
 - O formulário rejeita somente nome vazio e oferece prioridades de 1 a 3. A API aplica os limites de entrada e devolve HTTP 400 conforme o contrato de erros. A interface ainda carece de tratamento consistente dessas respostas.
-- O `PUT` usa `save` sem verificar a existência da tarefa. O frontend envia uma cópia completa do objeto e altera `done` em memória antes da resposta. A semântica de idempotência e a separação das operações de edição, conclusão e reabertura seguem para o CP02.4. Para RF-07, ainda falta garantir que a edição preserve `done` e evitar sobrescritas em edições concorrentes.
+- O frontend altera `done` em memória e reenvia a tarefa inteira no PUT legado. O CP02.5 prevê migrar esse fluxo para `PATCH /todos/{id}/done` e depois remover o PUT. A edição visual está prevista para o CP03.
+- Os contratos separados reduzem o reenvio de atributos. Sem controle de versão ou bloqueios explícitos, transações concorrentes ainda podem sobrescrever alterações feitas a partir de outra leitura da mesma tarefa.
 - Existem credenciais no Compose e nas propriedades do datasource, inclusive na configuração do healthcheck. O backend usa uma conta administrativa e o Compose publica a porta do banco no host. A API ainda não exige autenticação.
 - O frontend insere nome e descrição em `innerHTML`, o que permite que conteúdo de tarefa seja interpretado como HTML. O controle de conclusão é focalizável e tem ação por clique, mas carece de tratamento de teclado. O botão de exclusão depende de `hover` para ficar visível.
 - A atualização automática do esquema e o empacotamento da imagem sem executar a suíte são pontos a endereçar antes de usar a configuração em produção.
 
 ## Arquitetura planejada (TO-BE)
 
-O desenho mantém um frontend web, uma API e um banco relacional. A interface oferecerá edição, gerenciamento de vencimentos e indicação de atraso. A API validará entradas, verificará a existência de tarefas nas edições, preservará o estado de conclusão e exigirá autenticação para as operações protegidas. O banco guardará a data de vencimento opcional junto aos dados da tarefa. A regra de atraso será derivada conforme a [máquina de estados](state-machine.md).
+O desenho mantém um frontend web, uma API e um banco relacional. A interface oferecerá edição, gerenciamento de vencimentos e indicação de atraso. A API exigirá autenticação para as operações protegidas. O banco guardará a data de vencimento opcional junto aos dados da tarefa. A regra de atraso será derivada conforme a [máquina de estados](state-machine.md).
 
 ```mermaid
 flowchart LR
@@ -94,4 +109,4 @@ flowchart LR
     Backend -->|"Persistência"| Database
 ```
 
-A estratégia de autenticação, o contrato das operações de edição e vencimento, a escolha entre MySQL e PostgreSQL e a topologia de hospedagem serão definidos nos checkpoints correspondentes. A execução por Docker deve continuar disponível. O deploy deverá manter os dados novos entre reinicializações e permitir medir cold start.
+A estratégia de autenticação, o contrato das operações de vencimento, a escolha entre MySQL e PostgreSQL e a topologia de hospedagem serão definidos nos checkpoints correspondentes. A execução por Docker deve continuar disponível. O deploy deverá manter os dados novos entre reinicializações e permitir medir cold start.

@@ -10,11 +10,11 @@ O CP00 documenta o estado do projeto e o planejamento. Consulte a [arquitetura](
 | --- | --- | --- |
 | RF-01 | Criar tarefas. | Disponível no formulário e na API. O backend valida os dados de entrada e sempre cria uma tarefa pendente com ID gerado na persistência. |
 | RF-02 | Listar tarefas. | Disponível na interface e na API. |
-| RF-03 | Excluir tarefas. | Disponível na interface e na API. |
-| RF-04 | Concluir tarefas. | Disponível pelo controle de conclusão, que envia `done = true`. |
-| RF-05 | Reabrir tarefas. | Disponível pelo mesmo controle, que envia `done = false`. |
-| RF-06 | Definir prioridades. | Disponível na criação, com opções P1 a P3. O backend exige um inteiro nessa faixa no POST e no PUT. |
-| RF-07 | Editar nome, descrição e prioridade. | Planejado. O `PUT` provisório ainda recebe os dados completos da tarefa, incluindo `done`. A interface de edição e as garantias de negócio seguem pendentes. |
+| RF-03 | Excluir tarefas. | Disponível para tarefas pendentes e concluídas. A API retorna HTTP 404 para uma tarefa já ausente. |
+| RF-04 | Concluir tarefas. | A API aceita `done = true` no PATCH de conclusão. A interface ainda usa o PUT legado. |
+| RF-05 | Reabrir tarefas. | A API aceita `done = false` no mesmo PATCH. A interface ainda usa o PUT legado. |
+| RF-06 | Definir prioridades. | Disponível na criação, com opções P1 a P3. O backend exige um inteiro nessa faixa na criação, na edição e no PUT legado. |
+| RF-07 | Editar nome, descrição e prioridade. | Disponível no backend em `PATCH /todos/{id}` para tarefas existentes de ambos os estados. A edição visual está prevista para o CP03. |
 | RF-08 | Definir, alterar e remover a data de vencimento. | Planejado. |
 | RF-09 | Identificar tarefas atrasadas. | Planejado. |
 | RF-10 | Proteger o acesso ao sistema por autenticação. | Planejado. |
@@ -43,13 +43,13 @@ O CP00 documenta o estado do projeto e o planejamento. Consulte a [arquitetura](
 | RN-04 | A prioridade é obrigatória e deve ser um inteiro entre 1 e 3, inclusive. |
 | RN-05 | A data de vencimento é opcional. |
 | RN-06 | Datas de vencimento passadas são permitidas. |
-| RN-07 | Tarefas concluídas podem ser reabertas. |
+| RN-07 | Tarefas concluídas podem ser reabertas. Repetir uma conclusão ou reabertura já efetivada mantém o estado e retorna sucesso. |
 | RN-08 | Tarefas pendentes e concluídas podem ser editadas. |
 | RN-09 | Editar uma tarefa preserva seu estado de conclusão. |
 | RN-10 | Uma tarefa pendente com vencimento anterior à data atual é considerada atrasada. |
 | RN-11 | Uma tarefa concluída não é considerada atrasada. |
 | RN-12 | Uma tarefa sem vencimento não é considerada atrasada. |
-| RN-13 | Uma tarefa inexistente não pode ser editada. |
+| RN-13 | A edição, a mudança de conclusão, a atualização legada e a exclusão exigem uma tarefa existente. |
 
 ## Decisões aprovadas
 

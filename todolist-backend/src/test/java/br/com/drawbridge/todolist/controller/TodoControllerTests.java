@@ -1,15 +1,17 @@
 package br.com.drawbridge.todolist.controller;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.List;
@@ -20,9 +22,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.json.JsonCompareMode;
@@ -60,7 +62,7 @@ class TodoControllerTests {
 
 	@Test
 	void createIgnoresClientIdAndDoneAndReturnsTheList() throws Exception {
-		when(service.create(any(Todo.class))).thenReturn(responseTasks());
+		when(service.create("Buy coffee", "Whole beans", 1)).thenReturn(responseTasks());
 
 		mvc.perform(post("/todos").contentType(MediaType.APPLICATION_JSON).content("""
 				{"id":99,"name":"Buy coffee","description":"Whole beans","done":true,"priority":1}
@@ -68,15 +70,13 @@ class TodoControllerTests {
 				.andExpect(status().isOk())
 				.andExpect(content().json(EXPECTED_LIST, JsonCompareMode.STRICT));
 
-		var captor = ArgumentCaptor.forClass(Todo.class);
-		verify(service).create(captor.capture());
-		assertTask(captor.getValue(), null, "Buy coffee", "Whole beans", false, 1);
+		verify(service).create("Buy coffee", "Whole beans", 1);
 	}
 
 	@ParameterizedTest
 	@ValueSource(ints = {1, 2, 3})
 	void createAcceptsEveryAllowedPriority(int priority) throws Exception {
-		when(service.create(any(Todo.class))).thenReturn(List.of());
+		when(service.create("Buy coffee", null, priority)).thenReturn(List.of());
 
 		mvc.perform(post("/todos").contentType(MediaType.APPLICATION_JSON)
 				.content("""
@@ -85,9 +85,7 @@ class TodoControllerTests {
 				.andExpect(status().isOk())
 				.andExpect(content().json("[]", JsonCompareMode.STRICT));
 
-		var captor = ArgumentCaptor.forClass(Todo.class);
-		verify(service).create(captor.capture());
-		assertTask(captor.getValue(), null, "Buy coffee", null, false, priority);
+		verify(service).create("Buy coffee", null, priority);
 	}
 
 	@ParameterizedTest(name = "{0}")
@@ -102,9 +100,7 @@ class TodoControllerTests {
 						""".formatted(name, descriptionField)))
 				.andExpect(status().isOk());
 
-		var captor = ArgumentCaptor.forClass(Todo.class);
-		verify(service).create(captor.capture());
-		assertTask(captor.getValue(), null, name, description, false, 2);
+		verify(service).create(name, description, 2);
 	}
 
 	private static Stream<Arguments> validDescriptions() {
@@ -116,10 +112,85 @@ class TodoControllerTests {
 				Arguments.of("255 characters", ",\"description\":\"" + descriptionAtLimit + "\"", descriptionAtLimit));
 	}
 
+	@ParameterizedTest(name = "{0}")
+	@MethodSource("validDescriptions")
+	void editUsesPathIdAndOnlyEditableFields(String scenario, String descriptionField, String description)
+			throws Exception {
+		var name = "n".repeat(255);
+		when(service.edit(5L, name, description, 2)).thenReturn(responseTasks());
+
+		mvc.perform(patch("/todos/5").contentType(MediaType.APPLICATION_JSON).content("""
+				{"id":99,"done":true,"name":"%s","priority":2%s}
+				""".formatted(name, descriptionField)))
+				.andExpect(status().isOk())
+				.andExpect(content().json(EXPECTED_LIST, JsonCompareMode.STRICT));
+
+		verify(service).edit(5L, name, description, 2);
+	}
+
+	@ParameterizedTest
+	@ValueSource(booleans = {false, true})
+	void setDoneUsesOnlyPathIdAndRequestedState(boolean done) throws Exception {
+		when(service.setDone(5L, done)).thenReturn(responseTasks());
+
+		mvc.perform(patch("/todos/5/done").contentType(MediaType.APPLICATION_JSON).content("""
+				{"id":99,"name":"Ignored","description":"Ignored","priority":1,"done":%s}
+				""".formatted(done)))
+				.andExpect(status().isOk())
+				.andExpect(content().json(EXPECTED_LIST, JsonCompareMode.STRICT));
+
+		verify(service).setDone(5L, done);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"{}", "{\"done\":null}"})
+	void setDoneRequiresAnExplicitState(String body) throws Exception {
+		mvc.perform(patch("/todos/5/done").contentType(MediaType.APPLICATION_JSON).content(body))
+				.andExpect(status().isBadRequest())
+				.andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+				.andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+				.andExpect(jsonPath("$.errors[0].field").value("done"))
+				.andExpect(jsonPath("$.errors[0].message").value("Done is required."));
+		verifyNoInteractions(service);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"\"true\"", "\"false\"", "1", "0", "[]", "{}"})
+	void setDoneRejectsNonBooleanJson(String value) throws Exception {
+		mvc.perform(patch("/todos/5/done").contentType(MediaType.APPLICATION_JSON)
+				.content("{\"done\":" + value + "}"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("INVALID_REQUEST_BODY"));
+		verifyNoInteractions(service);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"http://localhost:3000", "http://127.0.0.1:3000", "http://127.0.0.1:5500"})
+	void preflightAllowsPatchForExistingOrigins(String origin) throws Exception {
+		for (String path : List.of("/todos/5", "/todos/5/done")) {
+			mvc.perform(options(path).header(HttpHeaders.ORIGIN, origin)
+					.header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "PATCH")
+					.header(HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS, "content-type"))
+					.andExpect(status().isOk())
+					.andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, origin))
+					.andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_METHODS, "PATCH"));
+		}
+		verifyNoInteractions(service);
+	}
+
+	@Test
+	void preflightRejectsOtherOrigins() throws Exception {
+		mvc.perform(options("/todos/5/done").header(HttpHeaders.ORIGIN, "https://other.example")
+				.header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "PATCH"))
+				.andExpect(status().isForbidden())
+				.andExpect(header().doesNotExist(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN));
+		verifyNoInteractions(service);
+	}
+
 	@ParameterizedTest
 	@ValueSource(booleans = {false, true})
 	void updatePreservesValidFieldsAndReturnsTheList(boolean done) throws Exception {
-		when(service.update(any(Todo.class))).thenReturn(responseTasks());
+		when(service.updateLegacy(4_000_000_005L, "Buy coffee", "", done, 3)).thenReturn(responseTasks());
 
 		mvc.perform(put("/todos").contentType(MediaType.APPLICATION_JSON).content("""
 				{"id":4000000005,"name":"Buy coffee","description":"","done":%s,"priority":3}
@@ -127,15 +198,14 @@ class TodoControllerTests {
 				.andExpect(status().isOk())
 				.andExpect(content().json(EXPECTED_LIST, JsonCompareMode.STRICT));
 
-		var captor = ArgumentCaptor.forClass(Todo.class);
-		verify(service).update(captor.capture());
-		assertTask(captor.getValue(), 4_000_000_005L, "Buy coffee", "", done, 3);
+		verify(service).updateLegacy(4_000_000_005L, "Buy coffee", "", done, 3);
 	}
 
 	@ParameterizedTest
 	@MethodSource("invalidSharedFields")
-	void createAndUpdateRejectInvalidTaskFieldsBeforeCallingService(String fields) throws Exception {
+	void createEditAndUpdateRejectInvalidTaskFieldsBeforeCallingService(String fields) throws Exception {
 		assertRejected(post("/todos"), "{" + fields + "}");
+		assertRejected(patch("/todos/5"), "{" + fields + "}");
 		assertRejected(put("/todos"), "{\"id\":5,\"done\":false," + fields + "}");
 	}
 
@@ -184,14 +254,6 @@ class TodoControllerTests {
 		mvc.perform(request.contentType(MediaType.APPLICATION_JSON).content(body))
 				.andExpect(status().isBadRequest());
 		verifyNoInteractions(service);
-	}
-
-	private static void assertTask(Todo task, Long id, String name, String description, boolean done, int priority) {
-		assertThat(task.getId()).isEqualTo(id);
-		assertThat(task.getName()).isEqualTo(name);
-		assertThat(task.getDescription()).isEqualTo(description);
-		assertThat(task.isDone()).isEqualTo(done);
-		assertThat(task.getPriority()).isEqualTo(priority);
 	}
 
 	private static List<Todo> responseTasks() {

@@ -6,41 +6,47 @@ Uma máquina de estados descreve como eventos mudam o estado de um objeto. Uma t
 
 A entidade `Todo` persiste o campo `boolean done`. A API cria toda tarefa com `done = false`. Na lista, o controle de conclusão alterna `done` no objeto em memória e envia o objeto completo em `PUT /todos`, que exige `done` como booleano. A exclusão usa `DELETE /todos/{id}`.
 
-O controller valida DTOs distintos para `POST` e `PUT`. O service usa a mesma operação de persistência nos dois casos. O `PUT` provisório ainda pode alterar dados da tarefa junto com `done` e carece das garantias previstas para o evento `EDIT`. A interface atual ainda carece de um fluxo de edição de dados e de vencimento.
+O backend oferece `PATCH /todos/{id}` para `EDIT` e `PATCH /todos/{id}/done` para `COMPLETE` e `REOPEN`. O segundo recebe o estado desejado e preserva os demais atributos. O PUT legado combina edição e alteração de estado. Sua remoção está prevista após a migração do frontend no CP02.5.
 
-## Ciclo de vida planejado
+## Ciclo de vida implementado no backend
 
 | Estado de conclusão | Representação | Significado |
 | --- | --- | --- |
 | `PENDING` | `done = false` | A tarefa está aberta. |
 | `COMPLETED` | `done = true` | A tarefa foi concluída. |
 
-Os eventos abaixo representam operações de domínio. O contrato HTTP será detalhado nos checkpoints de implementação.
+Os eventos abaixo seguem o [ADR 0001](adr/0001-task-state-model.md). Consulte os [contratos HTTP](architecture.md#endpoints-existentes) para os campos de cada operação.
 
 | Origem | Evento | Condição | Destino e efeito |
 | --- | --- | --- | --- |
 | Início do ciclo | `CREATE` | Dados de criação válidos. | `PENDING`. Cria a tarefa com `done = false`. |
 | `PENDING` | `COMPLETE` | Tarefa existente e pendente. | `COMPLETED`. Define `done = true`. |
 | `COMPLETED` | `REOPEN` | Tarefa existente e concluída. | `PENDING`. Define `done = false`. |
+| `COMPLETED` | `COMPLETE` | Tarefa já concluída. | `COMPLETED`. Retorna sucesso sem nova escrita. |
+| `PENDING` | `REOPEN` | Tarefa já pendente. | `PENDING`. Retorna sucesso sem nova escrita. |
 | `PENDING` | `EDIT` | Tarefa existente e dados de edição válidos. | `PENDING`. Atualiza os campos editáveis e preserva `done = false`. |
 | `COMPLETED` | `EDIT` | Tarefa existente e dados de edição válidos. | `COMPLETED`. Atualiza os campos editáveis e preserva `done = true`. |
 | `PENDING` | `DELETE` | Tarefa existente. | Fim do ciclo. Remove a tarefa. |
 | `COMPLETED` | `DELETE` | Tarefa existente. | Fim do ciclo. Remove a tarefa. |
 
-`EDIT` exige uma tarefa existente e preserva seu estado de conclusão. A edição abrange nome, descrição e prioridade no CP03. O CP04 acrescenta a definição, alteração e remoção do vencimento, também preservando `done`. A exclusão encerra o ciclo de vida da tarefa e remove seu registro. O início e o fim do diagrama são marcadores conceituais.
+`EDIT` exige uma tarefa existente e preserva seu estado de conclusão. A edição abrange nome, descrição e prioridade. A interface de edição está prevista para o CP03 e o vencimento para o CP04.
+
+A exclusão encerra o ciclo de vida da tarefa e remove seu registro. Uma nova tentativa de excluir a mesma tarefa mantém o efeito da exclusão e retorna HTTP 404 com `TODO_NOT_FOUND`. O início e o fim do diagrama são marcadores conceituais.
 
 ```mermaid
 stateDiagram-v2
     [*] --> PENDING: CREATE
     PENDING --> COMPLETED: COMPLETE
     COMPLETED --> PENDING: REOPEN
+    COMPLETED --> COMPLETED: COMPLETE
+    PENDING --> PENDING: REOPEN
     PENDING --> PENDING: EDIT
     COMPLETED --> COMPLETED: EDIT
     PENDING --> [*]: DELETE
     COMPLETED --> [*]: DELETE
 ```
 
-### Atraso como condição derivada
+## Atraso como condição derivada (planejado)
 
 A tarefa está atrasada quando `done` é `false`, há vencimento e a data de vencimento é estritamente anterior à data atual. Uma tarefa com vencimento hoje ainda está no prazo. Uma tarefa concluída ou sem vencimento fica fora da condição de atraso. Reabrir uma tarefa com vencimento passado volta a sujeitá-la à regra. A condição pode mudar com a passagem do tempo mesmo sem alteração no registro.
 
