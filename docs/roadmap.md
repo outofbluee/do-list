@@ -23,10 +23,10 @@ Cada checkpoint segue o [processo de desenvolvimento](development-workflow.md). 
 | CP02.2 — DTOs & Validation | Concluído |
 | CP02.3 — Exception Handling | Concluído |
 | CP02.4 — REST API & Business Rules | Concluído |
-| CP02.5 — Frontend Integration | Planejado |
+| CP02.5 — Frontend Integration | Concluído |
 | CP02.6 — Environment Configuration | Planejado |
 | CP02.7 — Regression & Documentation | Planejado |
 
-O CP02.5 prevê migrar a alteração de conclusão do frontend para `PATCH /todos/{id}/done` e remover o PUT legado após a migração.
+O CP02.5 migrou a conclusão para `PATCH /todos/{id}/done`, removeu o PUT legado e adicionou [testes do frontend](../tests/frontend/README.md). A configuração do endereço da API segue no CP02.6.
 
 Consulte os [requisitos](requirements.md) para os critérios funcionais e não funcionais e a [arquitetura](architecture.md) para os riscos e as divergências da configuração atual.

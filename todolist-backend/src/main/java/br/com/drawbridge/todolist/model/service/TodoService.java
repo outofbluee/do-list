@@ -48,14 +48,6 @@ public class TodoService {
 	}
 
 	@Transactional
-	public List<Todo> updateLegacy(Long id, String name, String description, boolean done, int priority) {
-		var todo = requireTodo(id);
-		updateFields(todo, name, description, priority);
-		todo.setDone(done);
-		return list();
-	}
-
-	@Transactional
 	public List<Todo> delete(Long id) {
 		todoRepository.delete(requireTodo(id));
 		return list();

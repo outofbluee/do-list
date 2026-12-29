@@ -117,23 +117,6 @@ class TodoServiceTests {
 		verifyNoMoreInteractions(repository);
 	}
 
-	@Test
-	void legacyUpdateChangesExistingTaskAndReturnsRefreshedList() {
-		var task = existingTask(false);
-
-		var result = service.updateLegacy(5L, "Read book", "Chapter one", true, 2);
-
-		var calls = inOrder(repository);
-		calls.verify(repository).findById(5L);
-		calls.verify(repository).findAll(LIST_ORDER);
-		assertThat(result).containsExactly(task);
-		assertThat(task.getId()).isEqualTo(5L);
-		assertThat(task.getName()).isEqualTo("Read book");
-		assertThat(task.getDescription()).isEqualTo("Chapter one");
-		assertThat(task.getPriority()).isEqualTo(2);
-		assertThat(task.isDone()).isTrue();
-	}
-
 	@ParameterizedTest
 	@ValueSource(booleans = {false, true})
 	void deleteRemovesExistingTaskBeforeReturningRemainingTasks(boolean done) {
@@ -169,7 +152,6 @@ class TodoServiceTests {
 				Arguments.of("edit", (Consumer<TodoService>) service -> service.edit(5L, "Read", null, 1)),
 				Arguments.of("complete", (Consumer<TodoService>) service -> service.setDone(5L, true)),
 				Arguments.of("reopen", (Consumer<TodoService>) service -> service.setDone(5L, false)),
-				Arguments.of("legacy update", (Consumer<TodoService>) service -> service.updateLegacy(5L, "Read", null, true, 1)),
 				Arguments.of("delete", (Consumer<TodoService>) service -> service.delete(5L)));
 	}
 

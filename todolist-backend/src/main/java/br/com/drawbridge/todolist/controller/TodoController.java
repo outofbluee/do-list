@@ -11,7 +11,6 @@ import org.springframework.web.bind.annotation.InitBinder;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -20,7 +19,6 @@ import br.com.drawbridge.todolist.dto.TodoCreateRequest;
 import br.com.drawbridge.todolist.dto.TodoDoneRequest;
 import br.com.drawbridge.todolist.dto.TodoEditRequest;
 import br.com.drawbridge.todolist.dto.TodoResponse;
-import br.com.drawbridge.todolist.dto.TodoUpdateRequest;
 import br.com.drawbridge.todolist.model.entity.Todo;
 import br.com.drawbridge.todolist.model.service.TodoService;
 import jakarta.validation.Valid;
@@ -71,12 +69,6 @@ public class TodoController {
 	@PatchMapping("/{id}/done")
 	List<TodoResponse> setDone(@PathVariable("id") @Positive Long id, @Valid @RequestBody TodoDoneRequest request) {
 		return toResponses(todoService.setDone(id, request.done()));
-	}
-
-	@PutMapping
-	List<TodoResponse> update(@Valid @RequestBody TodoUpdateRequest request) {
-		return toResponses(todoService.updateLegacy(request.id(), request.name(), request.description(),
-				request.done(), request.priority()));
 	}
 
 	@DeleteMapping("/{id}")

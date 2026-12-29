@@ -19,7 +19,7 @@ As falhas cobertas pelo tratamento MVC usam `ProblemDetail` com `Content-Type: a
 | 400 | `VALIDATION_ERROR` | O corpo foi lido, mas viola restrições do DTO. |
 | 400 | `INVALID_REQUEST_BODY` | Corpo ausente, JSON malformado ou tipos JSON incompatíveis. Uma prioridade fracionária pertence a esta categoria. |
 | 400 | `INVALID_PARAMETER` | O ID no caminho de PATCH ou DELETE falhou na conversão para `Long` ou é zero ou negativo. |
-| 404 | `TODO_NOT_FOUND` | A tarefa exigida pelo PATCH, PUT legado ou DELETE está ausente. |
+| 404 | `TODO_NOT_FOUND` | A tarefa exigida pelo PATCH ou DELETE está ausente. |
 | 404 | `RESOURCE_NOT_FOUND` | O MVC não encontrou a rota ou o recurso HTTP. |
 | 405 | `METHOD_NOT_ALLOWED` | A rota não aceita o método informado. O cabeçalho `Allow` informa os métodos permitidos. |
 | 415 | `UNSUPPORTED_MEDIA_TYPE` | O formato do corpo não é aceito. Os cabeçalhos pertinentes do Spring, como `Accept`, são preservados. |
@@ -75,4 +75,10 @@ Um `PATCH /todos/42/done` com `{"done":true}` para uma tarefa ausente recebe HTT
 - Use `code` nas decisões do cliente. Exiba `detail` ou `errors[].message` como texto e associe as violações a seus campos por `errors[].field`.
 - Preveja uma mensagem genérica no cliente quando o servidor ou um intermediário devolver um erro fora deste contrato.
 - O tratamento se aplica aos erros especificados da camada MVC. Outros erros MVC, como HTTP 406, seguem o tratamento do Spring. Falhas de inicialização, de filtros e de respostas já enviadas ficam fora da garantia do contrato.
-- `RESOURCE_NOT_FOUND` indica ausência da rota ou do recurso HTTP. `TODO_NOT_FOUND` indica que o service consultou um ID válido e a tarefa estava ausente, inclusive na repetição de uma exclusão. O ID do PUT legado é validado no corpo e segue os códigos de erros de entrada dos DTOs.
+- `RESOURCE_NOT_FOUND` indica ausência da rota ou do recurso HTTP. `TODO_NOT_FOUND` indica que o service consultou um ID válido e a tarefa estava ausente, inclusive na repetição de uma exclusão.
+
+## Tratamento no navegador
+
+O cliente diferencia falha de rede, erro HTTP e sucesso com formato incompatível. `ApiError` conserva o status, o código, o detalhe público e as violações disponíveis. A interface escolhe mensagens em inglês pelo código para evitar reproduzir detalhes arbitrários de intermediários. Em `VALIDATION_ERROR`, agrupa as mensagens por campo, inclusive várias no mesmo campo, e as associa aos controles por `aria-describedby`.
+
+Em `TODO_NOT_FOUND`, a tarefa continua na tela até uma consulta confirmada. O botão “Refresh list” também permite conferir o resultado de uma escrita após falha de rede, resposta incompatível ou erro de servidor. A gravação pode ter ocorrido. O cliente nunca repete o POST automaticamente. Respostas vazias, HTML e JSON inválido recebem mensagens genéricas.

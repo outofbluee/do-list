@@ -31,16 +31,6 @@ final class TodoRequestDeserializers {
 		}
 	}
 
-	static class LongValue extends ValueDeserializer<Long> {
-		@Override
-		public Long deserialize(JsonParser parser, DeserializationContext context) {
-			if (parser.hasToken(JsonToken.VALUE_NUMBER_INT)) {
-				return parser.getLongValue();
-			}
-			return context.reportInputMismatch(Long.class, "Expected a JSON integer");
-		}
-	}
-
 	static class BooleanValue extends ValueDeserializer<Boolean> {
 		@Override
 		public Boolean deserialize(JsonParser parser, DeserializationContext context) {

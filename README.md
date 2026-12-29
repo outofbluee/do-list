@@ -89,6 +89,8 @@ docker compose down -v
 
 - [Requisitos](docs/requirements.md)
 - [Arquitetura](docs/architecture.md)
+- [Erros da API](docs/api-errors.md)
+- [Testes do frontend](tests/frontend/README.md)
 - [Máquinas de estados](docs/state-machine.md)
 - [Roadmap](docs/roadmap.md)
 - [Processo de desenvolvimento](docs/development-workflow.md)

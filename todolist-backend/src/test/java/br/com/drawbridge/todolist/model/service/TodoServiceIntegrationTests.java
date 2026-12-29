@@ -103,10 +103,11 @@ class TodoServiceIntegrationTests {
 	}
 
 	@Test
-	void legacyUpdatePersistsAllFieldsOnTheExistingRow() {
+	void editPersistsEmptyDescriptionOnTheExistingRow() {
 		var id = service.create("Read", null, 1).getFirst().getId();
+		service.setDone(id, true);
 
-		var tasks = service.updateLegacy(id, "Write", "", true, 3);
+		var tasks = service.edit(id, "Write", "", 3);
 
 		assertThat(tasks).hasSize(1);
 		var saved = repository.findById(id).orElseThrow();
@@ -128,8 +129,6 @@ class TodoServiceIntegrationTests {
 		assertThatThrownBy(() -> service.delete(id)).isInstanceOf(TodoNotFoundException.class);
 		assertThatThrownBy(() -> service.edit(id, "Write", "", 3)).isInstanceOf(TodoNotFoundException.class);
 		assertThatThrownBy(() -> service.setDone(id, !done)).isInstanceOf(TodoNotFoundException.class);
-		assertThatThrownBy(() -> service.updateLegacy(id, "Write", "", done, 3))
-				.isInstanceOf(TodoNotFoundException.class);
 		assertThat(repository.count()).isZero();
 	}
 
@@ -153,7 +152,7 @@ class TodoServiceIntegrationTests {
 		var task = service.create("Read", "Chapter one", 1).getFirst();
 
 		// Bypass MVC validation to exercise the actual column length constraint at flush.
-		assertThatThrownBy(() -> service.updateLegacy(task.getId(), "Write", "x".repeat(256), true, 3))
+		assertThatThrownBy(() -> service.edit(task.getId(), "Write", "x".repeat(256), 3))
 				.isInstanceOf(DataIntegrityViolationException.class);
 
 		var saved = repository.findById(task.getId()).orElseThrow();

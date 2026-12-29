@@ -8,12 +8,12 @@ O CP00 documenta o estado do projeto e o planejamento. Consulte a [arquitetura](
 
 | ID | Requisito | Situação no código atual |
 | --- | --- | --- |
-| RF-01 | Criar tarefas. | Disponível no formulário e na API. O backend valida os dados de entrada e sempre cria uma tarefa pendente com ID gerado na persistência. |
-| RF-02 | Listar tarefas. | Disponível na interface e na API. |
+| RF-01 | Criar tarefas. | O formulário preserva os valores até o sucesso da criação. O backend valida os dados de entrada e sempre cria uma tarefa pendente com ID gerado na persistência. |
+| RF-02 | Listar tarefas. | A interface mantém a última lista confirmada, bloqueia operações simultâneas e permite recarregar após falhas. |
 | RF-03 | Excluir tarefas. | Disponível para tarefas pendentes e concluídas. A API retorna HTTP 404 para uma tarefa já ausente. |
-| RF-04 | Concluir tarefas. | A API aceita `done = true` no PATCH de conclusão. A interface ainda usa o PUT legado. |
-| RF-05 | Reabrir tarefas. | A API aceita `done = false` no mesmo PATCH. A interface ainda usa o PUT legado. |
-| RF-06 | Definir prioridades. | Disponível na criação, com opções P1 a P3. O backend exige um inteiro nessa faixa na criação, na edição e no PUT legado. |
+| RF-04 | Concluir tarefas. | A interface envia `done = true` no PATCH de conclusão. |
+| RF-05 | Reabrir tarefas. | A interface envia `done = false` no mesmo PATCH. |
+| RF-06 | Definir prioridades. | Disponível na criação, com opções P1 a P3. O backend exige um inteiro nessa faixa na criação e na edição. |
 | RF-07 | Editar nome, descrição e prioridade. | Disponível no backend em `PATCH /todos/{id}` para tarefas existentes de ambos os estados. A edição visual está prevista para o CP03. |
 | RF-08 | Definir, alterar e remover a data de vencimento. | Planejado. |
 | RF-09 | Identificar tarefas atrasadas. | Planejado. |
@@ -27,7 +27,7 @@ O CP00 documenta o estado do projeto e o planejamento. Consulte a [arquitetura](
 | RNF-02 | Buscar uma solução de hospedagem gratuita. | Avaliação pendente. |
 | RNF-03 | Proteger credenciais e validar entradas. | Em aplicação. A API valida os corpos de criação e atualização e usa [respostas padronizadas de erro](api-errors.md) para as falhas cobertas. A proteção das credenciais versionadas segue pendente. |
 | RNF-04 | Manter uma arquitetura simples e organizada. | Em aplicação. O backend já possui controller, service e repository. |
-| RNF-05 | Adicionar testes automatizados relevantes. | Em aplicação. A suíte cobre o contexto, o service, a persistência JPA e o contrato HTTP com MockMvc. |
+| RNF-05 | Adicionar testes automatizados relevantes. | Em aplicação. A suíte cobre o contexto, o service, a persistência JPA e o contrato HTTP com MockMvc. Há [testes do cliente HTTP e do navegador](../tests/frontend/README.md). |
 | RNF-06 | Preservar a execução utilizando Docker. | Há Dockerfiles e configuração de orquestração com Docker Compose. |
 | RNF-07 | Avaliar e minimizar problemas de cold start. | Planejado. Depende de medições no ambiente hospedado. |
 | RNF-08 | Manter a interface responsiva e intuitiva. | O CSS permite quebra de linha no formulário. A experiência em telas pequenas e com diferentes formas de interação ainda precisa ser avaliada. |
@@ -49,7 +49,7 @@ O CP00 documenta o estado do projeto e o planejamento. Consulte a [arquitetura](
 | RN-10 | Uma tarefa pendente com vencimento anterior à data atual é considerada atrasada. |
 | RN-11 | Uma tarefa concluída não é considerada atrasada. |
 | RN-12 | Uma tarefa sem vencimento não é considerada atrasada. |
-| RN-13 | A edição, a mudança de conclusão, a atualização legada e a exclusão exigem uma tarefa existente. |
+| RN-13 | A edição, a mudança de conclusão e a exclusão exigem uma tarefa existente. |
 
 ## Decisões aprovadas
 

@@ -1,165 +1,150 @@
-let todos = [];
-const inputName = document.getElementById('input-new-todo-name');
-const inputDescription = document.getElementById('input-new-todo-description');
+import { ApiError, listTodos, createTodo, setTodoDone, deleteTodo } from './api.js';
 
-let selectedPriority = 3;
+const form = document.querySelector('form');
+const fields = {
+    name: document.querySelector('#input-new-todo-name'),
+    description: document.querySelector('#input-new-todo-description'),
+    priority: document.querySelector('#priority-btn')
+};
+const feedback = document.querySelector('#feedback');
+const refresh = document.querySelector('#refresh');
+const list = document.querySelector('#todo-list');
+const template = document.querySelector('#todo-template');
+let todos = null;
+let busy = false;
 
-// Criar tarefa apertando enter
-inputName.addEventListener('keydown', function(event) {
-    if (event.key === 'Enter') {
-        if (inputDescription.value) {
-            newTask();
-            inputName.focus();
-        } else {
-            inputDescription.focus();
-        }
+function showMessage(message, error = false) {
+    feedback.textContent = message;
+    feedback.parentElement.classList.toggle('error', error);
+}
+
+function showFields(errors) {
+    for (const [field, input] of Object.entries(fields)) {
+        const messages = errors.filter(item => item.field === field).map(item => item.message);
+        input.setAttribute('aria-invalid', String(messages.length > 0));
+        document.getElementById(field + '-error').textContent = messages.join(' ');
+    }
+}
+
+function validate({ name, description, priority }) {
+    const errors = [];
+    // Java Character.isWhitespace, including control separators but excluding non-breaking spaces.
+    if (/^[\u0009-\u000d\u001c-\u0020\u1680\u2000-\u2006\u2008-\u200a\u2028\u2029\u205f\u3000]*$/u.test(name)) {
+        errors.push({ field: 'name', message: 'Name must not be blank.' });
+    }
+    if (name.length > 255) {
+        errors.push({ field: 'name', message: 'Name must be at most 255 characters.' });
+    }
+    if (description.length > 255) {
+        errors.push({ field: 'description', message: 'Description must be at most 255 characters.' });
+    }
+    if (!Number.isInteger(priority) || priority < 1 || priority > 3) {
+        errors.push({ field: 'priority', message: 'Select a priority from P1 to P3.' });
+    }
+    return errors;
+}
+
+const messages = new Map([
+    ['VALIDATION_ERROR', 'One or more fields are invalid.'],
+    ['INVALID_REQUEST_BODY', 'Check the task details and try again.'],
+    ['INVALID_PARAMETER', 'The task identifier is invalid. Refresh the list.'],
+    ['TODO_NOT_FOUND', 'This task no longer exists. Refresh the list.'],
+    ['INTERNAL_ERROR', 'The server could not complete the request.'],
+    ['NETWORK_ERROR', 'Could not reach the server.'],
+    ['INVALID_RESPONSE', 'The server returned an unexpected response.']
+]);
+
+function showFailure(error, writing) {
+    let message = messages.get(error.code) ?? 'The request failed. Please refresh the list.';
+    if (error.code === 'VALIDATION_ERROR') {
+        showFields(error.errors);
+    }
+    if (writing && (!error.status || error.status >= 500 || error.status < 400)) {
+        message += ' Your change may have been saved. Refresh the list before trying again.';
+    }
+    showMessage(message, true);
+    refresh.hidden = false;
+}
+
+function renderTodo(todo) {
+    const row = template.content.firstElementChild.cloneNode(true);
+    row.dataset.id = todo.id;
+    row.classList.toggle('done', todo.done);
+    row.querySelector('.todo-title').textContent = todo.name;
+    row.querySelector('.todo-description').textContent = todo.description ?? '';
+    const badge = row.querySelector('.priority-badge');
+    badge.textContent = 'P' + todo.priority;
+    badge.classList.add('p' + todo.priority);
+
+    const checkbox = row.querySelector('.checkbox');
+    checkbox.classList.toggle('checked', todo.done);
+    checkbox.setAttribute('aria-checked', String(todo.done));
+    checkbox.setAttribute('aria-label', todo.name);
+    checkbox.addEventListener('click', () => run('change', () => setTodoDone(todo.id, !todo.done), todo.id));
+
+    const remove = row.querySelector('.btn-delete');
+    remove.setAttribute('aria-label', 'Delete ' + todo.name);
+    remove.addEventListener('click', () => run('delete', () => deleteTodo(todo.id)));
+    return row;
+}
+
+function setBusy(value) {
+    busy = value;
+    for (const control of document.querySelectorAll('button, input, select')) {
+        control.disabled = value;
+    }
+}
+
+async function run(operation, request, taskId) {
+    if (busy) return;
+    const loading = operation === 'load';
+    let focusTarget = document.activeElement;
+    setBusy(true);
+    showFields([]);
+    showMessage(loading ? 'Loading tasks…' : 'Saving changes…');
+    try {
+        todos = await request();
+        list.replaceChildren(...todos.map(renderTodo));
+        refresh.hidden = true;
+        showMessage(todos.length ? '' : 'No tasks yet.');
+        if (operation === 'create') form.reset();
+        focusTarget = operation === 'change'
+            ? list.querySelector('[data-id="' + taskId + '"] .checkbox')
+            : fields.name;
+    } catch (error) {
+        if (!(error instanceof ApiError)) throw error;
+        showFailure(error, !loading);
+        if (loading) focusTarget = refresh;
+    } finally {
+        setBusy(false);
+        focusTarget?.focus();
+    }
+}
+
+form.addEventListener('submit', event => {
+    event.preventDefault();
+    if (busy) return;
+    const task = {
+        name: fields.name.value,
+        description: fields.description.value,
+        priority: Number(fields.priority.value)
+    };
+    const errors = validate(task);
+    if (errors.length) {
+        showFields(errors);
+        showMessage('Check the highlighted fields.', true);
+        fields[errors[0].field].focus();
+        return;
+    }
+    run('create', () => createTodo(task));
+});
+
+fields.name.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && !event.isComposing && !fields.description.value) {
+        event.preventDefault();
+        fields.description.focus();
     }
 });
 
-inputDescription.addEventListener('keydown', function(event) {
-    if (event.key === 'Enter') {
-        newTask();
-        inputName.focus();
-    }
-});
-
-// CRUD
-function newTask()
-{
-    let Iname = document.getElementById('input-new-todo-name')
-    let Idescription = document.getElementById('input-new-todo-description')
-    Iname.style.border = ''
-
-    // validação
-    if(!Iname.value)
-    {
-        Iname.style.border = '1px solid red'
-        alert('Type Todo name')
-    }
-    // else if()
-    else
-    {
-        const todo = {
-            name: Iname.value,
-            description: Idescription.value,
-            priority: selectedPriority
-        };
-
-        fetch("http://localhost:8090/todos", {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify(todo)
-        })
-        .then(res => res.json())
-        .then(data => {
-            todos = data;
-            preencherTabela(data);
-        });
-    }
-
-    Iname.value = ''
-    Idescription.value = ''
-    setPriority(3);
-}
-
-function listarTodos() {
-    fetch("http://localhost:8090/todos")
-        .then(res => res.json())
-        .then(dados => {
-            todos = dados;
-            preencherTabela(dados);
-        })
-        .catch(err => console.log(err));
-}
-
-// Checkbox antiga
-{/* <input class="checkbox" type="checkbox" ${todo.done ? 'checked' : ''} 
-    onclick="toggleDone(${todo.id})"> */}
-function preencherTabela(todos) {
-    let list = document.getElementById('todo-list')
-    list.innerHTML = ''
-    todos.forEach(todo => {
-        list.innerHTML += `
-            <li class="${todo.done ? 'done' : ''}">
-                <div class="todo-left">
-                    <div class="checkbox ${todo.done ? 'checked' : ''}" onclick="toggleDone(${todo.id})" role="checkbox" aria-checked="${todo.done}" tabindex="0">
-                        <svg width="10" height="8" viewBox="0 0 10 8" fill="none">
-                            <polyline points="1,4 3.5,6.5 9,1" stroke="#F5F4F0" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                        </svg>
-                    </div>
-
-                    <div class="todo-text">
-                        <span class="todo-title">
-                            ${todo.name}
-                        </span>
-
-                        <div class="todo-meta">
-                            <span class="priority-badge p${todo.priority}">
-                                P${todo.priority}
-                            </span>
-
-                            <span class="todo-description">
-                                ${todo.description || ''}
-                            </span>
-                        </div>
-                    </div>
-                </div>
-
-                <button class="btn-delete" onclick="deleteTodo(${todo.id})">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-trash" viewBox="0 0 16 16">
-                        <path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0z"/>
-                        <path d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4zM2.5 3h11V2h-11z"/>
-                    </svg>
-                </button>
-            </li>
-        `
-    });
-}
-
-function toggleDone(id) {
-    const todo = todos.find(t => t.id === id);
-
-    todo.done = !todo.done;
-
-    fetch("http://localhost:8090/todos", {
-        method: "PUT",
-        headers: {
-            "Content-Type": "application/json"
-        },
-        body: JSON.stringify(todo)
-    })
-    .then(res => res.json())
-    .then(data => {
-        todos = data;
-        preencherTabela(data);
-    });
-}
-
-function deleteTodo(id) {
-    fetch(`http://localhost:8090/todos/${id}`, {
-        method: "DELETE",
-    })
-    .then(res => res.json())
-    .then(data => {
-        todos = data;
-        preencherTabela(data);
-    });
-}
-
-// Menu de priority
-function togglePriorityMenu() {
-    const menu = document.getElementById('priority-menu');
-    menu.classList.toggle('hidden');
-}
-
-function setPriority(value) {
-    selectedPriority = value;
-
-    document.getElementById('priority-btn').innerText = `P${value}`;
-
-    document.getElementById('priority-menu').classList.add('hidden');
-}
-
-listarTodos()
+refresh.addEventListener('click', () => run('load', listTodos));
+run('load', listTodos);

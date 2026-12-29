@@ -10,37 +10,57 @@
 <body>
     <h1>DO List</h1>
     <div class="content">
-        <div class="content--add-todo">
-            <!-- input, botao -->
-            <input type="text" id="input-new-todo-name" autocomplete="off" placeholder="Todo name">
-
-            <input type="text" id="input-new-todo-description" autocomplete="off" placeholder="Todo description">
-
-            <div class="priority-selector">
-                <button id="priority-btn" onclick="togglePriorityMenu()">P3</button>
-
-                <div id="priority-menu" class="hidden">
-                    <div onclick="setPriority(1)">P1</div>
-                    <div onclick="setPriority(2)">P2</div>
-                    <div onclick="setPriority(3)">P3</div>
-                </div>
-            </div>
-
-            <button id="btn-new-todo" onclick="newTask()" title="Click to create a new todo">
+        <form class="content--add-todo" novalidate>
+            <input id="input-new-todo-name" autocomplete="off" placeholder="Todo name"
+                   aria-label="Todo name" aria-describedby="name-error" required>
+            <input id="input-new-todo-description" autocomplete="off" placeholder="Todo description"
+                   aria-label="Todo description" aria-describedby="description-error">
+            <select id="priority-btn" aria-label="Priority" aria-describedby="priority-error">
+                <option value="1">P1</option>
+                <option value="2">P2</option>
+                <option value="3" selected>P3</option>
+            </select>
+            <button id="btn-new-todo" type="submit" aria-label="Create todo" title="Click to create a new todo">
                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-plus-lg" viewBox="0 0 16 16">
                    <path fill-rule="evenodd" d="M8 2a.5.5 0 0 1 .5.5v5h5a.5.5 0 0 1 0 1h-5v5a.5.5 0 0 1-1 0v-5h-5a.5.5 0 0 1 0-1h5v-5A.5.5 0 0 1 8 2"/>
                </svg>
             </button>
-        </div>
+        </form>
         <div class="content--body">
-            <!-- lista -->
-            <ul id="todo-list">
-                <p style="text-align: center; font-size: large;">
-                    Content not found
-                </p>
-            </ul>
+            <div role="status">
+                <div id="feedback"></div>
+                <div id="name-error"></div>
+                <div id="description-error"></div>
+                <div id="priority-error"></div>
+            </div>
+            <button id="refresh" hidden>Refresh list</button>
+            <ul id="todo-list"></ul>
         </div>
     </div>
+    <template id="todo-template">
+        <li>
+            <div class="todo-left">
+                <button type="button" class="checkbox" role="checkbox">
+                    <svg width="10" height="8" viewBox="0 0 10 8" fill="none">
+                        <polyline points="1,4 3.5,6.5 9,1" stroke="#F5F4F0" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </button>
+                <div class="todo-text">
+                    <span class="todo-title"></span>
+                    <div class="todo-meta">
+                        <span class="priority-badge"></span>
+                        <span class="todo-description"></span>
+                    </div>
+                </div>
+            </div>
+            <button type="button" class="btn-delete">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-trash" viewBox="0 0 16 16">
+                    <path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0z"/>
+                    <path d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4zM2.5 3h11V2h-11z"/>
+                </svg>
+            </button>
+        </li>
+    </template>
+    <script type="module" src="script.js"></script>
 </body>
-<script src="script.js"></script>
 </html>

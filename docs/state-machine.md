@@ -4,9 +4,19 @@ Uma máquina de estados descreve como eventos mudam o estado de um objeto. Uma t
 
 ## Comportamento atual
 
-A entidade `Todo` persiste o campo `boolean done`. A API cria toda tarefa com `done = false`. Na lista, o controle de conclusão alterna `done` no objeto em memória e envia o objeto completo em `PUT /todos`, que exige `done` como booleano. A exclusão usa `DELETE /todos/{id}`.
+A entidade `Todo` persiste o campo `boolean done`. A API cria toda tarefa com `done = false`. A interface usa `PATCH /todos/{id}/done` para solicitar o estado desejado e `DELETE /todos/{id}` para excluir. O backend oferece `PATCH /todos/{id}` para edição.
 
-O backend oferece `PATCH /todos/{id}` para `EDIT` e `PATCH /todos/{id}/done` para `COMPLETE` e `REOPEN`. O segundo recebe o estado desejado e preserva os demais atributos. O PUT legado combina edição e alteração de estado. Sua remoção está prevista após a migração do frontend no CP02.5.
+## Comunicação da interface
+
+| Estado ou evento | Comportamento |
+| --- | --- |
+| Carregamento inicial | A lista ainda não foi confirmada. A interface indica carregamento e bloqueia os controles. |
+| Sucesso | Uma lista válida substitui a anterior na ordem recebida. Uma lista vazia confirmada exibe “No tasks yet.” |
+| Escrita em andamento | A interface mantém a lista e bloqueia novas operações na página. Só o sucesso da criação limpa o formulário e restaura P3. |
+| Falha | A interface mantém os campos e a lista anterior, se houver, e libera os controles. A falha inicial não indica lista vazia. |
+| Atualização manual | “Refresh list” executa um GET após falhas, sem repetir a escrita. |
+
+O bloqueio vale para uma página. Outras abas e clientes podem alterar os dados. Esse fluxo já atende às operações disponíveis e independe da futura máquina de edição visual.
 
 ## Ciclo de vida implementado no backend
 

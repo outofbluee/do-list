@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -145,17 +146,13 @@ class GlobalExceptionHandlerTests {
 	void missingTaskReturnsDomainProblemForEveryExistingTaskOperation(CapturedOutput output) throws Exception {
 		when(service.edit(5L, "Task", null, 1)).thenThrow(new TodoNotFoundException());
 		when(service.setDone(5L, true)).thenThrow(new TodoNotFoundException());
-		when(service.updateLegacy(5L, "Task", null, true, 1)).thenThrow(new TodoNotFoundException());
 		when(service.delete(5L)).thenThrow(new TodoNotFoundException());
 
 		var edit = patch("/todos/5").contentType(MediaType.APPLICATION_JSON).content("""
 				{"name":"Task","priority":1}
 				""");
 		var done = patch("/todos/5/done").contentType(MediaType.APPLICATION_JSON).content("{\"done\":true}");
-		var legacy = put("/todos").contentType(MediaType.APPLICATION_JSON).content("""
-				{"id":5,"name":"Task","priority":1,"done":true}
-				""");
-		for (var request : List.of(edit, done, legacy, delete("/todos/5"))) {
+		for (var request : List.of(edit, done, delete("/todos/5"))) {
 			var result = mvc.perform(request.queryParam("token", "private-query"));
 			expectProblem(result, HttpStatus.NOT_FOUND, result.andReturn().getRequest().getRequestURI(),
 					"TODO_NOT_FOUND", "The requested task was not found.")
@@ -175,11 +172,13 @@ class GlobalExceptionHandlerTests {
 
 	@Test
 	void preservesAllowForUnsupportedMethod() throws Exception {
-		expectProblem(mvc.perform(patch("/todos")), HttpStatus.METHOD_NOT_ALLOWED, "/todos",
-				"METHOD_NOT_ALLOWED", "The HTTP method is not supported.")
-				.andExpect(header().string(HttpHeaders.ALLOW,
-						allOf(containsString("GET"), containsString("POST"), containsString("PUT"))))
-				.andExpect(jsonPath("$.errors").doesNotHaveJsonPath());
+		for (var request : List.of(patch("/todos"), put("/todos"))) {
+			expectProblem(mvc.perform(request), HttpStatus.METHOD_NOT_ALLOWED, "/todos",
+					"METHOD_NOT_ALLOWED", "The HTTP method is not supported.")
+					.andExpect(header().string(HttpHeaders.ALLOW,
+							allOf(containsString("GET"), containsString("POST"), not(containsString("PUT")))))
+					.andExpect(jsonPath("$.errors").doesNotHaveJsonPath());
+		}
 		verifyNoInteractions(service);
 	}
 

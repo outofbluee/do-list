@@ -8,7 +8,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -188,25 +187,10 @@ class TodoControllerTests {
 	}
 
 	@ParameterizedTest
-	@ValueSource(booleans = {false, true})
-	void updatePreservesValidFieldsAndReturnsTheList(boolean done) throws Exception {
-		when(service.updateLegacy(4_000_000_005L, "Buy coffee", "", done, 3)).thenReturn(responseTasks());
-
-		mvc.perform(put("/todos").contentType(MediaType.APPLICATION_JSON).content("""
-				{"id":4000000005,"name":"Buy coffee","description":"","done":%s,"priority":3}
-				""".formatted(done)))
-				.andExpect(status().isOk())
-				.andExpect(content().json(EXPECTED_LIST, JsonCompareMode.STRICT));
-
-		verify(service).updateLegacy(4_000_000_005L, "Buy coffee", "", done, 3);
-	}
-
-	@ParameterizedTest
 	@MethodSource("invalidSharedFields")
-	void createEditAndUpdateRejectInvalidTaskFieldsBeforeCallingService(String fields) throws Exception {
+	void createAndEditRejectInvalidTaskFieldsBeforeCallingService(String fields) throws Exception {
 		assertRejected(post("/todos"), "{" + fields + "}");
 		assertRejected(patch("/todos/5"), "{" + fields + "}");
-		assertRejected(put("/todos"), "{\"id\":5,\"done\":false," + fields + "}");
 	}
 
 	private static Stream<String> invalidSharedFields() {
@@ -220,24 +204,10 @@ class TodoControllerTests {
 		return Stream.of(names, descriptions, priorities, missing).flatMap(stream -> stream);
 	}
 
-	@ParameterizedTest
-	@MethodSource("invalidUpdateFields")
-	void updateRejectsInvalidIdOrDoneBeforeCallingService(String fields) throws Exception {
-		assertRejected(put("/todos"), "{\"name\":\"Task\",\"priority\":2," + fields + "}");
-	}
-
-	private static Stream<String> invalidUpdateFields() {
-		var ids = Stream.of("null", "0", "-1", "1.5", "\"5\"", "9223372036854775808")
-				.map(value -> "\"done\":false,\"id\":" + value);
-		var doneValues = Stream.of("null", "\"false\"", "0")
-				.map(value -> "\"id\":5,\"done\":" + value);
-		return Stream.of(ids, doneValues, Stream.of("\"done\":false", "\"id\":5")).flatMap(stream -> stream);
-	}
-
 	@Test
-	void createAndUpdateRejectMalformedJsonBeforeCallingService() throws Exception {
+	void createAndEditRejectMalformedJsonBeforeCallingService() throws Exception {
 		assertRejected(post("/todos"), "{\"name\":");
-		assertRejected(put("/todos"), "{\"id\":5,");
+		assertRejected(patch("/todos/5"), "{\"id\":5,");
 	}
 
 	@Test
