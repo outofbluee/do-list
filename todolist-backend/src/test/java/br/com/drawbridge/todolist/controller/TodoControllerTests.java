@@ -1,5 +1,6 @@
 package br.com.drawbridge.todolist.controller;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -172,8 +173,21 @@ class TodoControllerTests {
 					.header(HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS, "content-type"))
 					.andExpect(status().isOk())
 					.andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, origin))
-					.andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_METHODS, "PATCH"));
+					.andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_METHODS,
+							containsString("PATCH")))
+					.andExpect(header().doesNotExist(HttpHeaders.ACCESS_CONTROL_ALLOW_CREDENTIALS));
 		}
+		verifyNoInteractions(service);
+	}
+
+	@Test
+	void preflightAllowsDelete() throws Exception {
+		mvc.perform(options("/todos/5").header(HttpHeaders.ORIGIN, "http://localhost:3000")
+				.header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "DELETE"))
+				.andExpect(status().isOk())
+				.andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "http://localhost:3000"))
+				.andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_METHODS,
+						containsString("DELETE")));
 		verifyNoInteractions(service);
 	}
 

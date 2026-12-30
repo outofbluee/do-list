@@ -50,6 +50,7 @@ const messages = new Map([
     ['INVALID_PARAMETER', 'The task identifier is invalid. Refresh the list.'],
     ['TODO_NOT_FOUND', 'This task no longer exists. Refresh the list.'],
     ['INTERNAL_ERROR', 'The server could not complete the request.'],
+    ['INVALID_API_CONFIGURATION', 'The API address is missing or invalid.'],
     ['NETWORK_ERROR', 'Could not reach the server.'],
     ['INVALID_RESPONSE', 'The server returned an unexpected response.']
 ]);
@@ -59,7 +60,8 @@ function showFailure(error, writing) {
     if (error.code === 'VALIDATION_ERROR') {
         showFields(error.errors);
     }
-    if (writing && (!error.status || error.status >= 500 || error.status < 400)) {
+    if (writing && error.code !== 'INVALID_API_CONFIGURATION'
+        && (!error.status || error.status >= 500 || error.status < 400)) {
         message += ' Your change may have been saved. Refresh the list before trying again.';
     }
     showMessage(message, true);

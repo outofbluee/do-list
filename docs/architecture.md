@@ -24,10 +24,10 @@ flowchart LR
 | --- | --- |
 | `todolist-frontend/index.html` | Estrutura o formulário de criação, o seletor de prioridades e a lista. |
 | `todolist-frontend/style.css` | Define layout, estilos, indicador de conclusão e cores de prioridade. |
-| `todolist-frontend/api.js` | Centraliza o endereço local, o `fetch`, a leitura de erros e a verificação das listas JSON. |
+| `todolist-frontend/api.js` | Usa a URL carregada por `config.js` a partir de `api-url.txt` e centraliza o `fetch`, a leitura de erros e a verificação das listas JSON. |
 | `todolist-frontend/script.js` | Registra eventos, valida o formulário, controla a operação em andamento e renderiza a lista confirmada. |
 | `TodolistApplication` | Inicializa a aplicação Spring Boot. |
-| `TodoController` | Expõe `/todos`, valida os DTOs de entrada com Jakarta Validation, passa os campos validados ao service e converte as entidades retornadas em DTOs de resposta. Permite CORS para `http://localhost:3000`, `http://127.0.0.1:3000` e `http://127.0.0.1:5500`. |
+| `TodoController` | Expõe `/todos`, valida os DTOs de entrada com Jakarta Validation, passa os campos validados ao service e converte as entidades retornadas em DTOs de resposta. A política CORS dessas rotas é definida por `TodoCorsConfiguration`. |
 | `TodoService` | Controla o ciclo de vida das tarefas e delimita as transações de leitura e escrita. Lista as tarefas em ordem crescente de `done`, `priority` e `name`, nessa sequência. |
 | `TodoRepository` | Estende `JpaRepository<Todo, Long>` e usa suas operações de persistência. |
 | `Todo` e MySQL | A entidade JPA mapeia a tabela `todos` com `id` (`Long`, gerado por `IDENTITY`), `name` e `description` (`String`), `done` (`boolean`) e `priority` (`int`). |
@@ -74,11 +74,11 @@ A consulta ordenada após a mutação participa da mesma transação. O flush au
 
 | Serviço | Imagem ou build | Porta no host → contêiner | Configuração |
 | --- | --- | --- | --- |
-| `frontend` | Dockerfile baseado em `nginx:alpine`. | `3000 → 80` | Copia o frontend para `/usr/share/nginx/html`. Depende da inicialização do backend no Compose. |
+| `frontend` | Dockerfile baseado em `nginx:alpine`. | `3000 → 80` | Publica os módulos e recursos selecionados e grava a URL da API em `api-url.txt` ao iniciar. Depende da inicialização do backend. |
 | `backend` | Build em duas etapas com Temurin 21 JDK e JRE. | `8090 → 8080` | O Maven Wrapper empacota o JAR com `-DskipTests`. O Compose aguarda o healthcheck do MySQL. |
-| `mysql` | `mysql:8`. | `3307 → 3306` | Banco `todolist`, volume `mysql_data` em `/var/lib/mysql` e healthcheck via `mysqladmin ping`. |
+| `mysql` | `mysql:8`. | `3307 → 3306` | Banco padrão `todolist`, volume `mysql_data` em `/var/lib/mysql` e healthcheck com `SELECT 1` pela conta da aplicação. |
 
-O datasource configurado aponta para `jdbc:mysql://mysql:3306/todolist` e usa a conta administrativa do MySQL. O Hibernate aplica alterações de esquema na inicialização com `ddl-auto=update`. O volume nomeado preserva os dados locais enquanto for mantido.
+O Compose deriva a URL JDBC do banco configurado e fornece ao Spring Boot as propriedades nativas do datasource. O backend usa uma conta MySQL com permissões de leitura, escrita e atualização de esquema restritas ao seu banco. O Hibernate mantém `ddl-auto=update` até a definição da estratégia de migração no CP06. O volume nomeado preserva os dados durante a recriação dos serviços. O endereço público da API e as origens CORS são [configuráveis por ambiente](configuration.md).
 
 ### Testes existentes
 
@@ -90,15 +90,14 @@ No CP02.2, os testes com MockMvc verificam a estrutura e a ordem das respostas d
 
 No CP02.3, os testes com MockMvc também verificam os campos de `ProblemDetail`, todas as violações de campo, a preservação de cabeçalhos HTTP e a ausência de detalhes internos nas respostas padronizadas.
 
-Os testes unitários verificam a criação no service, a busca por ID e as regras de transição. MockMvc cobre os dois PATCH, a rejeição do PUT com 405 e o cabeçalho Allow, erros e preflight CORS. Os testes de integração em H2 chamam o service gerenciado pelo Spring sem uma transação externa do teste, consultam os registros após o retorno e verificam rollback em falhas de escrita e de consulta. Consulte também os [testes do frontend](../tests/frontend/README.md).
+Os testes unitários verificam a criação no service, a busca por ID e as regras de transição. MockMvc cobre os dois PATCH, a rejeição do PUT com 405 e o cabeçalho Allow, erros e preflight CORS. Os testes de integração em H2 chamam o service gerenciado pelo Spring sem uma transação externa do teste, consultam os registros após o retorno e verificam rollback em falhas de escrita e de consulta. O perfil `test` usa um datasource H2 do código de teste para isolar a suíte e o navegador de configurações JDBC externas. Consulte também os [testes do frontend](../tests/frontend/README.md).
 
 ### Divergências, dívidas técnicas e riscos
 
 - O CP01 confirmou `https://github.com/outofbluee/do-list.git` como URL oficial, atualizou a instrução de clonagem no README e corrigiu o endereço do remoto `origin` local.
-- O endereço da API fixado em `localhost:8090` no JavaScript e a lista de origens locais do CORS precisam ser revistos para a publicação. O README e o Compose usam a porta `8090` para acesso no host.
 - O contrato usa IDs numéricos `Long`. O navegador recusa a lista inteira se algum ID não for um inteiro positivo seguro (máximo de 9.007.199.254.740.991). A última lista válida permanece visível para evitar ações sobre um ID arredondado.
 - Os contratos separados reduzem o reenvio de atributos. Sem controle de versão ou bloqueios explícitos, transações concorrentes ainda podem sobrescrever alterações feitas a partir de outra leitura da mesma tarefa.
-- Existem credenciais no Compose e nas propriedades do datasource, inclusive na configuração do healthcheck. O backend usa uma conta administrativa e o Compose publica a porta do banco no host. A API ainda não exige autenticação.
+- As credenciais versionadas anteriormente exigem rotação. A topologia local publica a porta do MySQL no host, e a autenticação da API segue no CP05.
 - O CP02.5 corrigiu a interpretação de conteúdo externo como HTML. A revisão geral de segurança segue no CP05. Ainda falta avaliar acessibilidade com tecnologias assistivas e dispositivos físicos.
 - A atualização automática do esquema e o empacotamento da imagem sem executar a suíte são pontos a endereçar antes de usar a configuração em produção.
 

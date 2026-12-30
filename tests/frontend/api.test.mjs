@@ -1,12 +1,27 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { ApiError, listTodos, createTodo, setTodoDone, deleteTodo } from '../../todolist-frontend/api.js';
 
 const base = 'http://localhost:8090/todos';
 const task = { id: 12, name: 'Read', description: '', priority: 3, done: false };
 
+const localConfig = await readFile(new URL('../../todolist-frontend/api-url.txt', import.meta.url), 'utf8');
+
+function mockApi(t, send, config = localConfig) {
+    const api = t.mock.fn(send);
+    t.mock.method(globalThis, 'fetch', async (url, options) => {
+        if (url instanceof URL && url.pathname.endsWith('/api-url.txt')) {
+            assert.equal(options.cache, 'no-store');
+            return new Response(config);
+        }
+        return api(url, options);
+    });
+    return api;
+}
+
 function respond(t, response) {
-    return t.mock.method(globalThis, 'fetch', async () => response);
+    return mockApi(t, async () => response);
 }
 
 test('GET preserves server order, null descriptions and legacy data', async t => {
@@ -79,7 +94,7 @@ test('unsafe IDs never reach fetch', async t => {
 });
 
 test('network failure does not retry POST', async t => {
-    const fetch = t.mock.method(globalThis, 'fetch', async () => { throw new TypeError('private'); });
+    const fetch = mockApi(t, async () => { throw new TypeError('private'); });
     await assert.rejects(createTodo(task), error => error instanceof ApiError && error.code === 'NETWORK_ERROR');
     assert.equal(fetch.mock.callCount(), 1);
 });
@@ -87,4 +102,40 @@ test('network failure does not retry POST', async t => {
 test('HTML cannot replace the list even when the content parses as JSON', async t => {
     respond(t, new Response('[]', { headers: { 'Content-Type': 'text/html' } }));
     await assert.rejects(listTodos(), { code: 'INVALID_RESPONSE' });
+});
+
+test('custom public URL preserves the base path and normalizes trailing slashes', async t => {
+    const client = await import('../../todolist-frontend/api.js?custom-config');
+    const fetch = mockApi(t, async () => Response.json([]), '  https://api.example:8443/tasks///\n');
+    await client.listTodos();
+    await client.setTodoDone(12, false);
+    assert.equal(fetch.mock.calls[0].arguments[0], 'https://api.example:8443/tasks/todos');
+    assert.deepEqual(fetch.mock.calls[1].arguments, ['https://api.example:8443/tasks/todos/12/done', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{"done":false}'
+    }]);
+});
+
+for (const [index, value] of ['', 'javascript:alert(1)', 'ftp://api.example', '//api.example',
+    'https:///api.example', 'https://', 'https://api.example:65536', 'https://api.example:',
+    'https://user@api.example', 'https://@api.example',
+    'https://api.example/?q=value', 'https://api.example/#fragment', 'https://api example', 'https://api.example\\path']
+    .entries()) {
+    test('invalid public URL blocks API calls ' + JSON.stringify(value), async t => {
+        const client = await import('../../todolist-frontend/api.js?invalid-config=' + index);
+        const fetch = mockApi(t, async () => Response.json([]), value);
+        await assert.rejects(client.listTodos(), { code: 'INVALID_API_CONFIGURATION' });
+        assert.equal(fetch.mock.callCount(), 0);
+    });
+}
+
+test('a missing public config can be retried without calling the API with a fallback', async t => {
+    const client = await import('../../todolist-frontend/api.js?missing-config');
+    const fetch = t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 404 }));
+    await assert.rejects(client.listTodos(), { code: 'INVALID_API_CONFIGURATION' });
+    assert.equal(fetch.mock.callCount(), 1);
+    const api = mockApi(t, async () => Response.json([]));
+    assert.deepEqual(await client.listTodos(), []);
+    assert.equal(api.mock.calls[0].arguments[0], base);
 });

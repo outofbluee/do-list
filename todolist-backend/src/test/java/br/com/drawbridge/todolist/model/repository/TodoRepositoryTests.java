@@ -9,8 +9,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 
+import br.com.drawbridge.todolist.H2TestDataSourceConfiguration;
 import br.com.drawbridge.todolist.model.entity.Todo;
 import br.com.drawbridge.todolist.model.service.TodoService;
 import jakarta.persistence.EntityManager;
@@ -18,6 +20,7 @@ import jakarta.persistence.EntityManager;
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = NONE)
 @ActiveProfiles("test")
+@Import(H2TestDataSourceConfiguration.class)
 class TodoRepositoryTests {
 
 	@Autowired

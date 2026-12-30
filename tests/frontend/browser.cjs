@@ -17,15 +17,11 @@ async function test(page) {
     page.on('request', request => {
         if (request.url().startsWith(api)) requests.push(request);
     });
-    // Redirect only this browser to the isolated test process.
-    await page.addInitScript(() => {
-        const send = window.fetch;
-        window.fetch = (url, options) => {
-            const target = new URL(url);
-            if (target.origin !== 'http://localhost:8090') throw new Error('Unexpected API origin');
-            return send('http://127.0.0.1:18090' + target.pathname, options);
-        };
-    });
+    // Serve the public config for this page from the isolated H2 test process.
+    await page.route('**/api-url.txt', route => route.fulfill({
+        contentType: 'text/plain',
+        body: 'http://127.0.0.1:18090'
+    }));
     const name = page.locator('#input-new-todo-name');
     const description = page.locator('#input-new-todo-description');
     const priority = page.locator('#priority-btn');

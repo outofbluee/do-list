@@ -1,0 +1,11 @@
+*
+!index.html
+!style.css
+!script.js
+!api.js
+!config.js
+!api-url.txt
+!assets/
+!assets/favicon.ico
+!20-public-api-url.sh
+!default.conf

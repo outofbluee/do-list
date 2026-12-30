@@ -25,10 +25,10 @@ O CP00 documenta o estado do projeto e o planejamento. Consulte a [arquitetura](
 | --- | --- | --- |
 | RNF-01 | Disponibilizar a aplicação pela internet. | Planejado. A configuração versionada é voltada para execução local. |
 | RNF-02 | Buscar uma solução de hospedagem gratuita. | Avaliação pendente. |
-| RNF-03 | Proteger credenciais e validar entradas. | Em aplicação. A API valida os corpos de criação e atualização e usa [respostas padronizadas de erro](api-errors.md) para as falhas cobertas. A proteção das credenciais versionadas segue pendente. |
+| RNF-03 | Proteger credenciais e validar entradas. | Em aplicação. A API valida os corpos de criação e atualização e usa [respostas padronizadas de erro](api-errors.md) para as falhas cobertas. A configuração atual usa credenciais externas e uma conta dedicada do MySQL. A rotação das credenciais presentes no histórico segue pendente. |
 | RNF-04 | Manter uma arquitetura simples e organizada. | Em aplicação. O backend já possui controller, service e repository. |
 | RNF-05 | Adicionar testes automatizados relevantes. | Em aplicação. A suíte cobre o contexto, o service, a persistência JPA e o contrato HTTP com MockMvc. Há [testes do cliente HTTP e do navegador](../tests/frontend/README.md). |
-| RNF-06 | Preservar a execução utilizando Docker. | Há Dockerfiles e configuração de orquestração com Docker Compose. |
+| RNF-06 | Preservar a execução utilizando Docker. | Há Dockerfiles e [configuração local por ambiente](configuration.md) com Docker Compose. |
 | RNF-07 | Avaliar e minimizar problemas de cold start. | Planejado. Depende de medições no ambiente hospedado. |
 | RNF-08 | Manter a interface responsiva e intuitiva. | O CSS permite quebra de linha no formulário. A experiência em telas pequenas e com diferentes formas de interação ainda precisa ser avaliada. |
 | RNF-09 | Preservar os novos dados entre reinicializações do ambiente de produção. | Planejado. O ambiente local usa um volume nomeado para o MySQL. |

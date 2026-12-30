@@ -1,4 +1,6 @@
-const url = 'http://localhost:8090/todos';
+import { loadApiUrl } from './config.js';
+
+let apiUrl;
 
 export class ApiError extends Error {
     constructor(code, status, problem) {
@@ -23,10 +25,16 @@ function isTodo(item) {
 }
 
 async function request(method, path = '', data) {
+    try {
+        apiUrl ??= await loadApiUrl();
+    } catch {
+        throw new ApiError('INVALID_API_CONFIGURATION');
+    }
+
     let response;
     let body;
     try {
-        response = await fetch(url + path, {
+        response = await fetch(apiUrl + path, {
             method,
             ...(data && {
                 headers: { 'Content-Type': 'application/json' },

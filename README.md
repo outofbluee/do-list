@@ -41,9 +41,12 @@ cd do-list
 
 ## Executando a aplicação
 
-Na raiz do projeto, execute:
+Para um ambiente novo, copie `.env.example` para `.env` e preencha as duas senhas obrigatórias. Se já houver um volume MySQL, siga primeiro as instruções para [volumes existentes](docs/configuration.md#mysql-e-volumes).
+
+Na raiz do projeto, valide e inicie os serviços.
 
 ```bash
+docker compose config --quiet
 docker compose up --build
 ```
 
@@ -66,13 +69,7 @@ O Docker irá criar automaticamente:
 docker compose down
 ```
 
-## Removendo também os dados do banco
-
-**Atenção.** O comando `docker compose down -v` remove o volume do MySQL e apaga os dados persistidos nele.
-
-```bash
-docker compose down -v
-```
+O volume do MySQL permanece após esse comando. Consulte a [configuração de volumes](docs/configuration.md#mysql-e-volumes) para uma reinicialização deliberada.
 
 ## Estrutura do projeto
 
@@ -89,6 +86,7 @@ docker compose down -v
 
 - [Requisitos](docs/requirements.md)
 - [Arquitetura](docs/architecture.md)
+- [Configuração de ambiente](docs/configuration.md)
 - [Erros da API](docs/api-errors.md)
 - [Testes do frontend](tests/frontend/README.md)
 - [Máquinas de estados](docs/state-machine.md)
