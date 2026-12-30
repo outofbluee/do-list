@@ -24,9 +24,15 @@ Cada checkpoint segue o [processo de desenvolvimento](development-workflow.md). 
 | CP02.3 — Exception Handling | Concluído |
 | CP02.4 — REST API & Business Rules | Concluído |
 | CP02.5 — Frontend Integration | Concluído |
-| CP02.6 — Environment Configuration | Aguardando revisão |
-| CP02.7 — Regression & Documentation | Planejado |
+| CP02.6 — Environment Configuration | Concluído |
+| CP02.7 — Regression & Documentation | Concluído |
 
-O CP02.5 migrou a conclusão para `PATCH /todos/{id}/done`, removeu o PUT legado e adicionou [testes do frontend](../tests/frontend/README.md). O CP02.6 externalizou datasource, credenciais, URL pública da API e CORS. A configuração e os procedimentos para volumes existentes estão na [referência de ambiente](configuration.md). A regressão integrada mais abrangente segue no CP02.7.
+O CP02.5 migrou a conclusão para `PATCH /todos/{id}/done`, removeu o PUT legado e adicionou [testes do frontend](../tests/frontend/README.md). O CP02.6 externalizou datasource, credenciais, URL pública da API e CORS. A configuração e os procedimentos para volumes existentes estão na [referência de ambiente](configuration.md). O CP02.7 reúne a [regressão e a matriz de rastreabilidade](testing.md) e registra as [pendências técnicas](architecture.md#dívidas-técnicas-e-riscos).
+
+## Encerramento proposto do CP02
+
+A base técnica cobre os cinco endpoints, DTOs e erros MVC, transações, o ciclo de conclusão, o cliente HTTP e a configuração por ambiente. A referência para revisão reúne 119 testes Java, 37 testes JavaScript, Chrome com H2 e Chrome com MySQL no Compose descartável. A publicação, autenticação e persistência em produção seguem planejadas.
+
+O início do CP03 depende da revisão e aprovação final do CP02 conforme o processo do projeto. A edição visual usará o PATCH já testado nos dois estados.
 
 Consulte os [requisitos](requirements.md) para os critérios funcionais e não funcionais e a [arquitetura](architecture.md) para os riscos e as divergências da configuração atual.

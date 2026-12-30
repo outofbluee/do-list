@@ -1,8 +1,13 @@
 const assert = require('node:assert/strict');
-const { chromium } = require('playwright-core');
+const { spawn } = require('node:child_process');
+const { once } = require('node:events');
+const { createServer } = require('node:http');
+const { readFileSync } = require('node:fs');
+const { resolve } = require('node:path');
+const { randomUUID } = require('node:crypto');
+const { withPage } = require('../regression/browser.cjs');
 
-async function test(page) {
-    const api = 'http://127.0.0.1:18090/todos';
+async function test(page, frontend, api) {
     const requests = [];
     const errors = [];
     page.setDefaultTimeout(4000);
@@ -17,11 +22,6 @@ async function test(page) {
     page.on('request', request => {
         if (request.url().startsWith(api)) requests.push(request);
     });
-    // Serve the public config for this page from the isolated H2 test process.
-    await page.route('**/api-url.txt', route => route.fulfill({
-        contentType: 'text/plain',
-        body: 'http://127.0.0.1:18090'
-    }));
     const name = page.locator('#input-new-todo-name');
     const description = page.locator('#input-new-todo-description');
     const priority = page.locator('#priority-btn');
@@ -37,7 +37,7 @@ async function test(page) {
         await firstLoad;
         await route.abort();
     }, { times: 1 });
-    await page.goto('http://127.0.0.1:5500/');
+    await page.goto(frontend);
     assert.match(await status.innerText(), /Loading tasks/);
     assert.ok(await submit.isDisabled());
     failInitial();
@@ -146,12 +146,14 @@ async function test(page) {
 
     // The server commits a real POST but the browser loses its response.
     await page.route(api, async route => {
-        const response = await route.fetch();
+        const response = await route.fetch({ maxRedirects: 0 });
         assert.equal(response.status(), 200);
         await route.abort();
     }, { times: 1 });
     await page.setViewportSize({ width: 375, height: 740 });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    const posts = () => requests.filter(r => r.method() === 'POST').length;
+    const before = posts();
     await name.fill('Saved once');
     await submit.tap();
     await idle();
@@ -160,6 +162,7 @@ async function test(page) {
     assert.equal(await titles.count(), 0);
     await refresh.click();
     await idle();
+    assert.equal(posts(), before + 1);
     assert.deepEqual(await titles.allTextContents(), ['Saved once']);
     assert.equal(await name.inputValue(), 'Saved once');
     await page.locator('.btn-delete').tap();
@@ -170,11 +173,78 @@ async function test(page) {
     console.log('Passed', requests.map(r => r.method()).join(' '));
 }
 
-(async () => {
-    const browser = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome' });
-    try {
-        await test(await browser.newPage({ hasTouch: true }));
-    } finally {
-        await browser.close();
+async function run() {
+    const root = resolve(__dirname, '../..');
+    const files = new Map();
+    for (const file of ['index.html', 'style.css', 'api.js', 'config.js', 'script.js', 'assets/favicon.ico']) {
+        const type = { html: 'text/html', js: 'text/javascript', css: 'text/css', ico: 'image/x-icon' };
+        files.set('/' + file, [type[file.split('.').pop()], readFileSync(resolve(root, 'todolist-frontend', file))]);
     }
-})();
+    const server = createServer((request, response) => {
+        const file = files.get(request.url === '/' ? '/index.html' : request.url);
+        if (!file) return response.writeHead(404).end();
+        response.writeHead(200, { 'Content-Type': file[0] }).end(file[1]);
+    });
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const frontend = 'http://127.0.0.1:' + server.address().port;
+    const context = '/test-' + randomUUID();
+    const args = ['spring-boot:test-run', '-Dspring-boot.run.profiles=test',
+        '-Dspring-boot.run.arguments=--server.port=0 --server.address=127.0.0.1 --server.servlet.context-path=' + context];
+    const backend = spawn('./mvnw', args, {
+        cwd: resolve(root, 'todolist-backend'), detached: true, stdio: ['ignore', 'pipe', 'ignore'],
+        env: {
+            PATH: process.env.PATH, HOME: process.env.HOME,
+            TODO_CORS_ALLOWED_ORIGINS: frontend,
+            SPRING_DATASOURCE_URL: 'jdbc:mysql://127.0.0.1:1/unused',
+            SPRING_DATASOURCE_DRIVER_CLASS_NAME: 'com.mysql.cj.jdbc.Driver'
+        }
+    });
+    function stop() {
+        server.close();
+        if (backend.pid && backend.exitCode === null && !backend.killed) {
+            try { process.kill(-backend.pid, 'SIGTERM'); } catch (error) {
+                if (error.code !== 'ESRCH') throw error;
+            }
+        }
+    }
+    process.once('SIGINT', stop);
+    process.once('SIGTERM', stop);
+    try {
+        const port = await new Promise((ready, reject) => {
+            let output = '';
+            const timer = setTimeout(() => reject(new Error('Timeout iniciando H2')), 90000);
+            backend.once('error', error => {
+                clearTimeout(timer);
+                reject(error);
+            });
+            backend.once('exit', () => {
+                clearTimeout(timer);
+                reject(new Error('O backend de teste encerrou antes de iniciar.'));
+            });
+            backend.stdout.setEncoding('utf8').on('data', chunk => {
+                output += chunk;
+                const match = output.match(/Tomcat started on port (\d+) .*context path '([^']+)'/);
+                if (!match) return;
+                clearTimeout(timer);
+                backend.stdout.removeAllListeners('data');
+                backend.stdout.resume();
+                if (match[2] !== context || !output.includes('profile is active: "test"')
+                    || !output.includes('Database JDBC URL [jdbc:h2:mem:')) {
+                    return reject(new Error('Identidade do backend H2 não confirmada.'));
+                }
+                ready(match[1]);
+            });
+        });
+        const base = 'http://127.0.0.1:' + port + context;
+        files.set('/api-url.txt', ['text/plain', base]);
+        await withPage(frontend, base, page => test(page, frontend, base + '/todos'));
+    } finally {
+        stop();
+    }
+}
+
+run().catch(error => {
+    console.error(error.message);
+    process.exitCode = 1;
+});

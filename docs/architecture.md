@@ -82,24 +82,21 @@ O Compose deriva a URL JDBC do banco configurado e fornece ao Spring Boot as pro
 
 ### Testes existentes
 
-Antes do CP02.1, a suíte continha apenas o teste de contexto. A configuração do H2 estava sob `src/test/java/resources`, fora do diretório padrão de recursos de teste, e a dependência do H2 estava ausente. O teste usava o datasource da aplicação e falhava ao resolver o host `mysql` fora da rede do Compose. A execução de referência do CP02.1 reproduziu a falha.
+A [estratégia de testes](testing.md) relaciona as suítes Java e JavaScript, a execução com Chrome e os testes do Compose aos requisitos do projeto.
 
-No CP02.1, o teste de contexto e os testes JPA passaram com o perfil `test` e bancos H2 em memória, sem depender de MySQL ou Docker. A suíte também cobre o `TodoService` com JUnit e Mockito, sem carregar o Spring nos testes unitários. Consulte os [testes do backend](../todolist-backend/README.md#testes-do-backend) para o comando de execução e os limites da cobertura com H2.
+### Dívidas técnicas e riscos
 
-No CP02.2, os testes com MockMvc verificam a estrutura e a ordem das respostas de sucesso, os campos mapeados para o service, os limites de validação, os tipos JSON e a rejeição de requisições inválidas antes da chamada ao service.
-
-No CP02.3, os testes com MockMvc também verificam os campos de `ProblemDetail`, todas as violações de campo, a preservação de cabeçalhos HTTP e a ausência de detalhes internos nas respostas padronizadas.
-
-Os testes unitários verificam a criação no service, a busca por ID e as regras de transição. MockMvc cobre os dois PATCH, a rejeição do PUT com 405 e o cabeçalho Allow, erros e preflight CORS. Os testes de integração em H2 chamam o service gerenciado pelo Spring sem uma transação externa do teste, consultam os registros após o retorno e verificam rollback em falhas de escrita e de consulta. O perfil `test` usa um datasource H2 do código de teste para isolar a suíte e o navegador de configurações JDBC externas. Consulte também os [testes do frontend](../tests/frontend/README.md).
-
-### Divergências, dívidas técnicas e riscos
-
-- O CP01 confirmou `https://github.com/outofbluee/do-list.git` como URL oficial, atualizou a instrução de clonagem no README e corrigiu o endereço do remoto `origin` local.
-- O contrato usa IDs numéricos `Long`. O navegador recusa a lista inteira se algum ID não for um inteiro positivo seguro (máximo de 9.007.199.254.740.991). A última lista válida permanece visível para evitar ações sobre um ID arredondado.
-- Os contratos separados reduzem o reenvio de atributos. Sem controle de versão ou bloqueios explícitos, transações concorrentes ainda podem sobrescrever alterações feitas a partir de outra leitura da mesma tarefa.
-- As credenciais versionadas anteriormente exigem rotação. A topologia local publica a porta do MySQL no host, e a autenticação da API segue no CP05.
-- O CP02.5 corrigiu a interpretação de conteúdo externo como HTML. A revisão geral de segurança segue no CP05. Ainda falta avaliar acessibilidade com tecnologias assistivas e dispositivos físicos.
-- A atualização automática do esquema e o empacotamento da imagem sem executar a suíte são pontos a endereçar antes de usar a configuração em produção.
+| ID | Pendência e impacto | Motivo e condição de revisão |
+| --- | --- | --- |
+| DT-01 | A API aberta permite leitura e escrita por quem a alcança. O Compose publica portas no host, inclusive MySQL. | Topologia local preservada. Rever autenticação, autorização e exposição no CP05 antes da publicação. |
+| DT-02 | Credenciais do histórico são consideradas expostas. Volumes antigos podem manter contas e concessões anteriores. | A rotação exige ação administrativa do proprietário antes de reutilizar o ambiente. Rever identificadores, escape e privilégios MySQL no CP05. |
+| DT-03 | Variáveis de ambiente e arquivos locais podem ser lidos por operadores do ambiente. Exceções inesperadas geram stack traces nos logs. | Rever acesso, retenção e dados sensíveis no CP05 e definir gestão de segredos no CP06. |
+| DT-04 | A atualização automática de esquema dificulta reproduzir mudanças. A imagem empacota o JAR com testes pulados. | Preservar o fluxo local. Definir migrações e critérios de validação de build no CP06. |
+| DT-05 | Uma requisição sem resposta pode manter controles bloqueados. Uma escrita pode ter sido efetivada apesar da falha de rede. | Revisar o timeout HTTP no CP08 com medições de latência. Preservar a conferência por GET e evitar repetição automática. |
+| DT-06 | Abas e clientes concorrentes podem sobrescrever alterações. | O bloqueio atual vale por página. Rever conflitos ao planejar a edição no CP03. |
+| DT-07 | IDs Long acima de 9.007.199.254.740.991 impedem o cliente de aceitar a lista. | O cliente rejeita arredondamentos. Rever a representação antes de exigir IDs maiores. |
+| DT-08 | Chamadas internas ao service podem contornar restrições dos DTOs. | A API é o consumidor atual. Rever validação ao incluir outros consumidores. |
+| DT-09 | Teclado e toque emulado cobrem apenas parte da experiência de uso. | Validar tecnologias assistivas e dispositivos físicos na revisão de interface do CP09. |
 
 ## Arquitetura planejada (TO-BE)
 

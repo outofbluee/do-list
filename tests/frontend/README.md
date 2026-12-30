@@ -10,29 +10,12 @@ Com Node.js 22.23.3, a detecção de módulos ES permite importar `api.js` diret
 node --test tests/frontend/api.test.mjs
 ```
 
-## Chrome com API real e H2
+## Navegador
 
-Use três terminais e portas livres. O teste cria e exclui tarefas. Use exclusivamente uma instância de teste vazia. No primeiro terminal, com Java 21, inicie a API com as dependências de teste.
-
-```sh
-cd todolist-backend
-./mvnw spring-boot:test-run -Dspring-boot.run.profiles=test -Dspring-boot.run.arguments="--server.port=18090 --server.address=127.0.0.1"
-```
-
-Confira o perfil `test` e a URL iniciada por `jdbc:h2:mem:` no log antes de prosseguir. No segundo terminal, sirva os arquivos na origem já permitida pelo CORS.
+Prepare o Chrome e o Playwright Core conforme o [guia de regressão](../../docs/testing.md#chrome-e-ambientes-descartáveis). Com as variáveis indicadas no guia, execute na raiz do projeto.
 
 ```sh
-python3 -m http.server 5500 --bind 127.0.0.1 --directory todolist-frontend
+node tests/frontend/browser.cjs
 ```
 
-No terceiro terminal, use o Chrome instalado e o Playwright Core em uma pasta temporária. Ajuste `CHROME` se o executável estiver em outro caminho.
-
-```sh
-tools_dir=$(mktemp -d)
-npm install --prefix "$tools_dir" --no-audit --no-fund playwright-core@1.66.1
-CHROME=/usr/bin/google-chrome NODE_PATH="$tools_dir/node_modules" node tests/frontend/browser.cjs
-```
-
-O teste serve uma configuração pública exclusiva para a página automatizada, apontando para `http://127.0.0.1:18090`. O navegador carrega essa configuração e chama a API diretamente. Verifica a lista vazia, criação, teclado, ordenação, PATCH nos dois sentidos, exclusão e recarga. Intercepta requisições específicas para verificar bloqueio, falhas de rede, erros HTTP e respostas incompatíveis. Simula a perda da resposta após uma gravação real e confirma por GET que houve uma única criação. Exercita toque em uma janela de 375 pixels de largura. Confere que marcação em nome e descrição aparece como texto. Os erros de recurso da API provocados pelos testes são esperados.
-
-Encerre os servidores com Ctrl+C. Se o teste for interrompido, reinicie a API para obter um H2 vazio. A execução cobre o Chrome em modo headless com servidor estático local. Docker, Nginx, MySQL e dispositivos físicos ficam fora desse teste.
+O teste inicia e encerra o próprio servidor estático e a API em H2. A [regressão com MySQL](../../docs/testing.md#docker-compose-com-mysql) exercita também o arquivo público servido pelo Nginx após recriação dos contêineres.

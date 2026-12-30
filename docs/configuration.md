@@ -62,5 +62,5 @@ Para autorizar outras origens, forneça a lista completa separada por vírgulas.
 
 - Execute `./mvnw clean test` em `todolist-backend/` e `node --test tests/frontend/api.test.mjs` na raiz. Consulte também o [procedimento de navegador](../tests/frontend/README.md).
 - O perfil `test` usa um datasource H2 exclusivo de cada contexto, definido no código de teste e indisponível no JAR de produção. As propriedades externas `SPRING_DATASOURCE_*` não configuram esse datasource, inclusive na execução de navegador com `spring-boot:test-run`.
-- Para validar Compose e MySQL sem tocar nos dados locais, use um arquivo de ambiente temporário, um projeto separado e um override dos nomes dos três contêineres e de todas as portas do host. Use `config --quiet` para validar a interpolação. Use um volume novo exclusivo do projeto de teste.
+- Use a [regressão integrada](testing.md#docker-compose-com-mysql) para validar os três serviços com configuração, nomes, portas e volume exclusivos de teste.
 - Credenciais presentes em commits anteriores devem ser consideradas expostas. Substitua-as nas contas que ainda as utilizam e evite reutilizá-las. Arquivos `.env` e variáveis de ambiente atendem à execução local. A gestão de segredos e o acesso autenticado em produção seguem nos checkpoints correspondentes.

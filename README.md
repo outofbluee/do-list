@@ -88,6 +88,7 @@ O volume do MySQL permanece após esse comando. Consulte a [configuração de vo
 - [Arquitetura](docs/architecture.md)
 - [Configuração de ambiente](docs/configuration.md)
 - [Erros da API](docs/api-errors.md)
+- [Estratégia de testes e regressão integrada](docs/testing.md)
 - [Testes do frontend](tests/frontend/README.md)
 - [Máquinas de estados](docs/state-machine.md)
 - [Roadmap](docs/roadmap.md)
