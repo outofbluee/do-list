@@ -30,7 +30,7 @@ flowchart LR
 | `TodoController` | Expõe `/todos`, valida os DTOs de entrada com Jakarta Validation, passa os campos validados ao service e converte as entidades retornadas em DTOs de resposta. A política CORS dessas rotas é definida por `TodoCorsConfiguration`. |
 | `TodoService` | Controla o ciclo de vida das tarefas e delimita as transações de leitura e escrita. Lista as tarefas em ordem crescente de `done`, `priority` e `name`, nessa sequência. |
 | `TodoRepository` | Estende `JpaRepository<Todo, Long>` e usa suas operações de persistência. |
-| `Todo` e MySQL | A entidade JPA mapeia a tabela `todos` com `id` (`Long`, gerado por `IDENTITY`), `name` e `description` (`String`), `done` (`boolean`) e `priority` (`int`). |
+| `Todo` e MySQL | A entidade JPA mapeia a tabela `todos` com `id` (`Long`, gerado por `IDENTITY`), `name` e `description` (`String`), `done` (`boolean`), `priority` (`int`) e `due_date` (SQL `DATE` opcional, mapeado como `LocalDate`). |
 
 O Nginx serve os arquivos estáticos ao navegador. O JavaScript chama a API diretamente, em outra origem devido à porta. O backend acessa o MySQL pela rede do Compose. A resposta da API contém a lista ordenada, que o frontend usa para renderizar novamente a interface. O arquivo `todolist-backend/index.html` fica na raiz do módulo, fora dos recursos empacotados da aplicação e do contexto de build do Nginx.
 
@@ -39,16 +39,20 @@ O Nginx serve os arquivos estáticos ao navegador. O JavaScript chama a API dire
 | Método e rota | Entrada | Comportamento atual |
 | --- | --- | --- |
 | `GET /todos` | Sem corpo. | Lista as tarefas ordenadas. |
-| `POST /todos` | `TodoCreateRequest` com `name`, `description` opcional e `priority`. | Cria uma entidade sem ID vindo do cliente e com `done = false`. Retorna a lista ordenada. |
-| `PATCH /todos/{id}` | `TodoEditRequest` com `name`, `description` opcional e `priority`. | Edita os três atributos de uma tarefa pendente ou concluída e preserva `done`. |
+| `POST /todos` | `TodoCreateRequest` com `name`, `priority` e os campos opcionais `description` e `dueDate`. | Cria uma entidade sem ID vindo do cliente e com `done = false`. Retorna a lista ordenada. |
+| `PATCH /todos/{id}` | `TodoEditRequest` com `name`, `priority` e os campos opcionais `description` e `dueDate`. | Substitui os quatro atributos editáveis de qualquer tarefa existente e preserva `id` e `done`. |
 | `PATCH /todos/{id}/done` | `TodoDoneRequest` com `done` obrigatório. | Define explicitamente a conclusão ou a reabertura, preservando todos os outros campos. Repetir o estado atual tem sucesso sem nova escrita. |
 | `DELETE /todos/{id}` | `id` no caminho. | Remove a tarefa encontrada, pendente ou concluída. Repetir a exclusão retorna HTTP 404 e mantém a tarefa ausente. |
 
-Os cinco endpoints respondem com HTTP 200 e uma lista de `TodoResponse` no sucesso. Cada item mantém `id` e `priority` como números, `name` como texto, `description` como texto ou `null` e `done` como booleano. O mapeamento preserva descrições vazias e a ordem entregue pelo service.
+Os cinco endpoints respondem com HTTP 200 e uma lista de `TodoResponse` no sucesso. Cada item mantém `id` e `priority` como números, `name` como texto, `description` como texto ou `null` e `done` como booleano. A resposta também inclui `dueDate`, como data ISO ou `null`, e `overdue`, sempre booleano. O mapeamento preserva descrições vazias e a ordem por `done`, `priority` e `name`.
 
-Nos DTOs de entrada, o Jackson ignora campos desconhecidos, incluindo `id` e `done` no POST. Para campos conhecidos, nome e descrição usam strings JSON, prioridade usa um número JSON inteiro e `done` usa booleano JSON. Valores como `"2"`, `1.5` e `2.0` são rejeitados como prioridades. A descrição pode ser omitida ou ser `null`. A validação das [regras de entrada](requirements.md#regras-de-negócio) ocorre antes da chamada ao service.
+Nos DTOs de entrada, o Jackson ignora campos desconhecidos, incluindo `id`, `done` e `overdue` no POST e no PATCH de edição. Para campos conhecidos, nome e descrição usam strings JSON, prioridade usa um número JSON inteiro e `done` usa booleano JSON. Valores como `"2"`, `1.5` e `2.0` são rejeitados como prioridades. A descrição pode ser omitida ou ser `null`. A validação das [regras de entrada](requirements.md#regras-de-negócio) ocorre antes da chamada ao service.
 
 Os dois PATCH recebem `application/json`. A edição substitui o conjunto completo de atributos editáveis. Omitir `description` ou enviar `null` limpa a descrição, enquanto `""` mantém a string vazia. A operação tem formato próprio, sem semântica de JSON Merge Patch. Os dois PATCH usam o ID do caminho e ignoram campos externos ao respectivo DTO. A mudança de estado é idempotente porque o cliente envia o valor desejado em vez de solicitar uma inversão. [RFC 5789, seção 2](https://www.rfc-editor.org/rfc/rfc5789.html#section-2) · [RFC 9110, seção 9.2.2](https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.2)
+
+No POST, `dueDate` ausente ou nulo cria uma tarefa sem vencimento. No PATCH de edição, ambos removem o vencimento anterior. Uma data deve ser uma string ISO com quatro dígitos no ano, como `"2027-01-15"`, no intervalo inclusivo de `1000-01-01` a `9999-12-31`. A data pode ser passada. O PATCH de conclusão ignora campos externos, incluindo `dueDate` e `overdue`, e preserva o vencimento.
+
+O controller usa `LocalDate.now(clock)` uma vez por lista. Cada tarefa calcula `overdue` a partir dessa referência, de `done` e de `dueDate`. O cálculo acompanha a passagem do tempo sem escrita no banco. [ADR 0002](adr/0002-due-date-and-reference-time-zone.md)
 
 PATCH e DELETE exigem um `Long` decimal positivo no caminho. O binder local de `id` rejeita espaços e notação hexadecimal. Um ID inválido resulta em HTTP 400 com `INVALID_PARAMETER`. Após a validação, o service chama `findById` e lança `TodoNotFoundException` quando a tarefa está ausente. O handler converte essa exceção em HTTP 404 com `TODO_NOT_FOUND`.
 
@@ -59,6 +63,8 @@ O `GlobalExceptionHandler` estende o handler padrão do Spring MVC para definir 
 O navegador carrega módulos ES nativos. A criação envia nome, descrição e prioridade com P3 inicial. A validação conta unidades UTF-16 como `String.length()` e reproduz os espaços de `Character.isWhitespace` do Java 21. O nome e a descrição de criação usam campos de uma linha. Na edição, a descrição usa uma área de texto que aceita quebras de linha. O código não corta espaços nem trunca valores.
 
 O cliente envia apenas `{"done":true}` ou `{"done":false}` no PATCH de conclusão. O PUT temporário foi removido após a verificação dessa migração. Na edição inline, o cliente envia nome, descrição e prioridade por `PATCH /todos/{id}`. Save e a troca com alterações usam o mesmo salvamento. As operações independentes atualizam a lista na ordem recebida e reposicionam o editor pelo ID, preservando seu rascunho. A [máquina de edição](state-machine.md#máquina-da-interface-de-edição) descreve a detecção de alterações, o bloqueio durante requisições e a recuperação após erro.
+
+O cliente atual aceita listas com os novos campos, porém ainda não os usa na interface. Uma edição iniciada pelo cliente do CP03 omite `dueDate` e apaga um vencimento existente. Isso também vale para a gravação ao trocar de editor. A implantação sobre dados pessoais com vencimento deve aguardar a integração visual e a regressão do CP04.
 
 O módulo HTTP verifica o status, o tipo de conteúdo, o array e os tipos necessários à exibição. Aceita descrição nula ou vazia e mantém a ordem recebida, sem reaplicar limites de entrada a registros antigos. A [máquina de comunicação](state-machine.md#comunicação-da-interface) mantém os dados confirmados enquanto aguarda uma resposta válida.
 
@@ -78,7 +84,7 @@ A consulta ordenada após a mutação participa da mesma transação. O flush au
 | `backend` | Build em duas etapas com Temurin 21 JDK e JRE. | `8090 → 8080` | O Maven Wrapper empacota o JAR com `-DskipTests`. O Compose aguarda o healthcheck do MySQL. |
 | `mysql` | `mysql:8`. | `3307 → 3306` | Banco padrão `todolist`, volume `mysql_data` em `/var/lib/mysql` e healthcheck com `SELECT 1` pela conta da aplicação. |
 
-O Compose deriva a URL JDBC do banco configurado e fornece ao Spring Boot as propriedades nativas do datasource. O backend usa uma conta MySQL com permissões de leitura, escrita e atualização de esquema restritas ao seu banco. O Hibernate mantém `ddl-auto=update` até a definição da estratégia de migração no CP06. O volume nomeado preserva os dados durante a recriação dos serviços. O endereço público da API e as origens CORS são [configuráveis por ambiente](configuration.md).
+O Compose deriva a URL JDBC do banco configurado e fornece ao Spring Boot as propriedades nativas do datasource. O backend usa uma conta MySQL com permissões de leitura, escrita e atualização de esquema restritas ao seu banco. O Hibernate mantém `ddl-auto=update` até a definição da estratégia de migração no CP06. A coluna `due_date` admite `NULL`, para que registros antigos permaneçam sem vencimento. A evolução de um esquema MySQL anterior com `ddl-auto=update` será testada no CP04.3. O volume nomeado preserva os dados durante a recriação dos serviços. O endereço público da API e as origens CORS são [configuráveis por ambiente](configuration.md).
 
 ### Testes existentes
 
@@ -100,7 +106,7 @@ A [estratégia de testes](testing.md) relaciona as suítes Java e JavaScript, a 
 
 ## Arquitetura planejada (TO-BE)
 
-O desenho mantém um frontend web, uma API e um banco relacional. A interface oferecerá gerenciamento de vencimentos e indicação de atraso. A API exigirá autenticação para as operações protegidas. O banco guardará a data de vencimento opcional junto aos dados da tarefa. A regra de atraso será derivada conforme a [máquina de estados](state-machine.md).
+O desenho mantém um frontend web, uma API e um banco relacional. A interface oferecerá gerenciamento de vencimentos e indicação de atraso. A API exigirá autenticação para as operações protegidas. A interface usará o vencimento armazenado e o indicador derivado pela API, conforme a [máquina de estados](state-machine.md).
 
 ```mermaid
 flowchart LR
@@ -114,4 +120,4 @@ flowchart LR
     Backend -->|"Persistência"| Database
 ```
 
-A estratégia de autenticação, o contrato das operações de vencimento, a escolha entre MySQL e PostgreSQL e a topologia de hospedagem serão definidos nos checkpoints correspondentes. A execução por Docker deve continuar disponível. O deploy deverá manter os dados novos entre reinicializações e permitir medir cold start.
+A estratégia de autenticação, a escolha entre MySQL e PostgreSQL e a topologia de hospedagem serão definidos nos checkpoints correspondentes. A execução por Docker deve continuar disponível. O deploy deverá manter os dados novos entre reinicializações e permitir medir cold start.

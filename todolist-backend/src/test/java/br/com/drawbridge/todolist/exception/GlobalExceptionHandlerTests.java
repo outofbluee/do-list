@@ -29,6 +29,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -39,10 +40,12 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
+import br.com.drawbridge.todolist.config.TodoTimeConfiguration;
 import br.com.drawbridge.todolist.controller.TodoController;
 import br.com.drawbridge.todolist.model.service.TodoService;
 
 @WebMvcTest(TodoController.class)
+@Import(TodoTimeConfiguration.class)
 @ExtendWith(OutputCaptureExtension.class)
 class GlobalExceptionHandlerTests {
 
@@ -144,7 +147,7 @@ class GlobalExceptionHandlerTests {
 
 	@Test
 	void missingTaskReturnsDomainProblemForEveryExistingTaskOperation(CapturedOutput output) throws Exception {
-		when(service.edit(5L, "Task", null, 1)).thenThrow(new TodoNotFoundException());
+		when(service.edit(5L, "Task", null, 1, null)).thenThrow(new TodoNotFoundException());
 		when(service.setDone(5L, true)).thenThrow(new TodoNotFoundException());
 		when(service.delete(5L)).thenThrow(new TodoNotFoundException());
 

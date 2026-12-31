@@ -25,7 +25,7 @@ import br.com.drawbridge.todolist.controller.TodoController;
 import br.com.drawbridge.todolist.model.service.TodoService;
 
 @WebMvcTest(TodoController.class)
-@Import(TodoCorsConfigurationTests.CustomOrigin.class)
+@Import({TodoCorsConfigurationTests.CustomOrigin.class, TodoTimeConfiguration.class})
 class TodoCorsConfigurationTests {
 
 	@Autowired

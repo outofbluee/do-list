@@ -17,7 +17,7 @@ As falhas cobertas pelo tratamento MVC usam `ProblemDetail` com `Content-Type: a
 | Status HTTP | Código | Quando ocorre |
 | --- | --- | --- |
 | 400 | `VALIDATION_ERROR` | O corpo foi lido, mas viola restrições do DTO. |
-| 400 | `INVALID_REQUEST_BODY` | Corpo ausente, JSON malformado ou tipos JSON incompatíveis. Uma prioridade fracionária pertence a esta categoria. |
+| 400 | `INVALID_REQUEST_BODY` | Corpo ausente, JSON malformado ou tipos JSON incompatíveis. Uma prioridade fracionária ou uma data impossível ou fora do formato `YYYY-MM-DD` pertence a esta categoria. |
 | 400 | `INVALID_PARAMETER` | O ID no caminho de PATCH ou DELETE falhou na conversão para `Long` ou é zero ou negativo. |
 | 404 | `TODO_NOT_FOUND` | A tarefa exigida pelo PATCH ou DELETE está ausente. |
 | 404 | `RESOURCE_NOT_FOUND` | O MVC não encontrou a rota ou o recurso HTTP. |
@@ -68,6 +68,8 @@ Um `PATCH /todos/42/done` com `{"done":true}` para uma tarefa ausente recebe HTT
   "code": "TODO_NOT_FOUND"
 }
 ```
+
+No POST e no PATCH de edição, um `dueDate` com calendário e formato válidos, como `"0999-12-31"`, mas fora do intervalo de `1000-01-01` a `9999-12-31`, resulta em `VALIDATION_ERROR`, com `dueDate` na lista de erros. Anos expandidos, datas com hora e tipos JSON incompatíveis resultam em `INVALID_REQUEST_BODY`. A API aceita `null` e omissão.
 
 ## Integração e limites
 

@@ -1,5 +1,7 @@
 package br.com.drawbridge.todolist.dto;
 
+import java.time.LocalDate;
+
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 import jakarta.validation.constraints.Max;
@@ -19,5 +21,7 @@ public record TodoCreateRequest(
 		@JsonDeserialize(using = TodoRequestDeserializers.IntValue.class)
 		@NotNull(message = "Priority is required.")
 		@Min(value = 1, message = "Priority must be at least 1.")
-		@Max(value = 3, message = "Priority must be at most 3.") Integer priority) {
+		@Max(value = 3, message = "Priority must be at most 3.") Integer priority,
+		@JsonDeserialize(using = TodoRequestDeserializers.DateValue.class)
+		@DueDateRange LocalDate dueDate) {
 }

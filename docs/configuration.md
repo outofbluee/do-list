@@ -16,6 +16,7 @@
 | `SPRING_DATASOURCE_PASSWORD` | Spring Boot | Derivada de `MYSQL_PASSWORD` no Compose. Na execução direta, forneça a senha da aplicação. |
 | `PUBLIC_API_URL` | Compose e Nginx | `http://localhost:<BACKEND_PORT>` no Compose. O arquivo estático inicial usa `http://localhost:8090`. |
 | `TODO_CORS_ALLOWED_ORIGINS` | Spring Boot | Se ausente, `http://localhost:3000`, `http://127.0.0.1:3000` e `http://127.0.0.1:5500`. |
+| `TODO_TIME_ZONE` | Spring Boot | Fuso de referência do vencimento, com padrão `America/Maceio`. O Compose repassa o valor quando definido. |
 | `SERVER_PORT` | Spring Boot direto | Opcional. A porta padrão do Spring fora do Compose é `8080`. |
 
 ## Execução local com Docker Compose
@@ -57,6 +58,10 @@ No contêiner, o entrypoint oficial do Nginx executa um script que grava somente
 ## CORS
 
 Para autorizar outras origens, forneça a lista completa separada por vírgulas. A origem consiste em esquema HTTP ou HTTPS, host e porta opcional, sem caminho ou barra final. Uma configuração explicitamente vazia desativa o acesso entre origens. Uma lista inválida impede a inicialização. A configuração se aplica a `/todos` e suas subrotas, com GET, HEAD, POST, PATCH e DELETE, sem origens wildcard nem cabeçalho de autorização de credenciais CORS.
+
+## Fuso de referência
+
+Configure `todo.time-zone` no Spring Boot ou `TODO_TIME_ZONE` no ambiente. O valor é interpretado por `ZoneId`. Um valor inválido ou explicitamente vazio impede a inicialização. O padrão `America/Maceio` vale quando a configuração está ausente, independentemente do fuso da JVM ou do sistema operacional. O `Clock` do Spring usa esse fuso para determinar o dia de referência dos vencimentos.
 
 ## Testes e limites
 

@@ -115,7 +115,8 @@ function configure(front, back) {
     assert.deepEqual(backend.environment, {
         SPRING_DATASOURCE_URL: 'jdbc:mysql://mysql:3306/' + env.MYSQL_DATABASE,
         SPRING_DATASOURCE_USERNAME: env.MYSQL_USER, SPRING_DATASOURCE_PASSWORD: env.MYSQL_PASSWORD,
-        TODO_CORS_ALLOWED_ORIGINS: env.TODO_CORS_ALLOWED_ORIGINS
+        TODO_CORS_ALLOWED_ORIGINS: env.TODO_CORS_ALLOWED_ORIGINS,
+        TODO_TIME_ZONE: null
     });
 }
 
@@ -289,7 +290,7 @@ async function exercise(saved) {
             const list = await request('GET');
             const { id } = created.find(item => item.name === name);
             assert.deepEqual(list.find(item => item.id === id), {
-                id, name: updated, description, priority: Number(priority), done
+                id, name: updated, description, priority: Number(priority), done, dueDate: null, overdue: false
             });
             assert.deepEqual(await titles.allTextContents(), list.map(item => item.name));
         }
@@ -309,7 +310,9 @@ async function exercise(saved) {
             if (done) await request('PATCH', path + '/done', { done });
             const edit = { name: done ? 'Final' : 'Pending', description: done ? null : '', priority: 1 };
             const list = await request('PATCH', path, { ...edit, id: 0, done: !done });
-            assert.deepEqual(list.find(item => item.id === task.id), { ...edit, id: task.id, done });
+            assert.deepEqual(list.find(item => item.id === task.id), {
+                ...edit, id: task.id, done, dueDate: null, overdue: false
+            });
         }
         await request('PUT', '', {}, 405, 'METHOD_NOT_ALLOWED');
         await request('POST', '', { priority: 1 }, 400, 'VALIDATION_ERROR');

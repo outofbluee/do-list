@@ -1,6 +1,8 @@
 package br.com.drawbridge.todolist.controller;
 
 import java.beans.PropertyEditorSupport;
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.List;
 
 import org.springframework.web.bind.WebDataBinder;
@@ -28,10 +30,12 @@ import jakarta.validation.constraints.Positive;
 public class TodoController {
 
 	private final TodoService todoService;
+	private final Clock clock;
 
 	// Constructor-based Dependency Injection
-	public TodoController(TodoService todoService) {
+	public TodoController(TodoService todoService, Clock clock) {
 		this.todoService = todoService;
+		this.clock = clock;
 	}
 
 	// Spring's default number conversion also accepts hex and removes internal whitespace.
@@ -47,7 +51,7 @@ public class TodoController {
 
 	@PostMapping
 	List<TodoResponse> create(@Valid @RequestBody TodoCreateRequest request) {
-		return toResponses(todoService.create(request.name(), request.description(), request.priority()));
+		return toResponses(todoService.create(request.name(), request.description(), request.priority(), request.dueDate()));
 	}
 
 	@GetMapping
@@ -57,7 +61,7 @@ public class TodoController {
 
 	@PatchMapping("/{id}")
 	List<TodoResponse> edit(@PathVariable("id") @Positive Long id, @Valid @RequestBody TodoEditRequest request) {
-		return toResponses(todoService.edit(id, request.name(), request.description(), request.priority()));
+		return toResponses(todoService.edit(id, request.name(), request.description(), request.priority(), request.dueDate()));
 	}
 
 	@PatchMapping("/{id}/done")
@@ -70,10 +74,11 @@ public class TodoController {
 		return toResponses(todoService.delete(id));
 	}
 
-	private static List<TodoResponse> toResponses(List<Todo> todos) {
+	private List<TodoResponse> toResponses(List<Todo> todos) {
+		var today = LocalDate.now(clock);
 		return todos.stream()
 				.map(todo -> new TodoResponse(todo.getId(), todo.getName(), todo.getDescription(),
-						todo.isDone(), todo.getPriority()))
+						todo.isDone(), todo.getPriority(), todo.getDueDate(), todo.isOverdue(today)))
 				.toList();
 	}
 }

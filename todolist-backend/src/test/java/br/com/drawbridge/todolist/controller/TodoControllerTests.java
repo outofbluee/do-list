@@ -1,8 +1,12 @@
 package br.com.drawbridge.todolist.controller;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -14,6 +18,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -26,11 +34,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.convention.TestBean;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import br.com.drawbridge.todolist.dto.TodoResponse;
 import br.com.drawbridge.todolist.model.entity.Todo;
 import br.com.drawbridge.todolist.model.service.TodoService;
 
@@ -39,13 +49,20 @@ class TodoControllerTests {
 
 	private static final String EXPECTED_LIST = """
 			[
-			  {"id":7,"name":"Write notes","description":null,"done":true,"priority":2},
-			  {"id":5,"name":"Buy coffee","description":"","done":false,"priority":1}
+			  {"id":7,"name":"Write notes","description":null,"done":true,"priority":2,"dueDate":"2027-01-14","overdue":false},
+			  {"id":5,"name":"Buy coffee","description":"","done":false,"priority":1,"dueDate":null,"overdue":false}
 			]
 			""";
 
 	@Autowired
 	private MockMvc mvc;
+
+	@TestBean
+	private Clock clock;
+
+	static Clock clock() {
+		return Clock.fixed(Instant.parse("2027-01-15T12:00:00Z"), ZoneId.of("America/Maceio"));
+	}
 
 	@MockitoBean
 	private TodoService service;
@@ -61,22 +78,22 @@ class TodoControllerTests {
 	}
 
 	@Test
-	void createIgnoresClientIdAndDoneAndReturnsTheList() throws Exception {
-		when(service.create("Buy coffee", "Whole beans", 1)).thenReturn(responseTasks());
+	void createIgnoresClientIdDoneAndOverdueAndReturnsTheList() throws Exception {
+		when(service.create("Buy coffee", "Whole beans", 1, null)).thenReturn(responseTasks());
 
 		mvc.perform(post("/todos").contentType(MediaType.APPLICATION_JSON).content("""
-				{"id":99,"name":"Buy coffee","description":"Whole beans","done":true,"priority":1}
+				{"id":99,"name":"Buy coffee","description":"Whole beans","done":true,"priority":1,"overdue":true}
 				"""))
 				.andExpect(status().isOk())
 				.andExpect(content().json(EXPECTED_LIST, JsonCompareMode.STRICT));
 
-		verify(service).create("Buy coffee", "Whole beans", 1);
+		verify(service).create("Buy coffee", "Whole beans", 1, null);
 	}
 
 	@ParameterizedTest
 	@ValueSource(ints = {1, 2, 3})
 	void createAcceptsEveryAllowedPriority(int priority) throws Exception {
-		when(service.create("Buy coffee", null, priority)).thenReturn(List.of());
+		when(service.create("Buy coffee", null, priority, null)).thenReturn(List.of());
 
 		mvc.perform(post("/todos").contentType(MediaType.APPLICATION_JSON)
 				.content("""
@@ -85,7 +102,7 @@ class TodoControllerTests {
 				.andExpect(status().isOk())
 				.andExpect(content().json("[]", JsonCompareMode.STRICT));
 
-		verify(service).create("Buy coffee", null, priority);
+		verify(service).create("Buy coffee", null, priority, null);
 	}
 
 	@ParameterizedTest(name = "{0}")
@@ -100,7 +117,7 @@ class TodoControllerTests {
 						""".formatted(name, descriptionField)))
 				.andExpect(status().isOk());
 
-		verify(service).create(name, description, 2);
+		verify(service).create(name, description, 2, null);
 	}
 
 	private static Stream<Arguments> validDescriptions() {
@@ -117,15 +134,15 @@ class TodoControllerTests {
 	void editUsesPathIdAndOnlyEditableFields(String scenario, String descriptionField, String description)
 			throws Exception {
 		var name = "n".repeat(255);
-		when(service.edit(5L, name, description, 2)).thenReturn(responseTasks());
+		when(service.edit(5L, name, description, 2, null)).thenReturn(responseTasks());
 
 		mvc.perform(patch("/todos/5").contentType(MediaType.APPLICATION_JSON).content("""
-				{"id":99,"done":true,"name":"%s","priority":2%s}
+				{"id":99,"done":true,"overdue":true,"name":"%s","priority":2%s}
 				""".formatted(name, descriptionField)))
 				.andExpect(status().isOk())
 				.andExpect(content().json(EXPECTED_LIST, JsonCompareMode.STRICT));
 
-		verify(service).edit(5L, name, description, 2);
+		verify(service).edit(5L, name, description, 2, null);
 	}
 
 	@ParameterizedTest
@@ -134,7 +151,7 @@ class TodoControllerTests {
 		when(service.setDone(5L, done)).thenReturn(responseTasks());
 
 		mvc.perform(patch("/todos/5/done").contentType(MediaType.APPLICATION_JSON).content("""
-				{"id":99,"name":"Ignored","description":"Ignored","priority":1,"done":%s}
+				{"id":99,"name":"Ignored","description":"Ignored","priority":1,"dueDate":"ignored","overdue":true,"done":%s}
 				""".formatted(done)))
 				.andExpect(status().isOk())
 				.andExpect(content().json(EXPECTED_LIST, JsonCompareMode.STRICT));
@@ -224,6 +241,118 @@ class TodoControllerTests {
 		assertRejected(patch("/todos/5"), "{\"id\":5,");
 	}
 
+	@ParameterizedTest
+	@ValueSource(strings = {"1000-01-01", "9999-12-31", "2024-02-29", "2027-01-14", "2027-01-15", "2027-01-16"})
+	void createAndEditAcceptFourDigitCalendarDates(String date) throws Exception {
+		var dueDate = LocalDate.parse(date);
+		var task = new Todo("Task", null, 2, dueDate);
+		task.setId(5L);
+		when(service.create("Task", null, 2, dueDate)).thenReturn(List.of(task));
+		when(service.edit(5L, "Task", null, 2, dueDate)).thenReturn(List.of(task));
+
+		for (var request : List.of(post("/todos"), patch("/todos/5"))) {
+			mvc.perform(request.contentType(MediaType.APPLICATION_JSON)
+					.content("{\"name\":\"Task\",\"priority\":2,\"dueDate\":\"" + date + "\"}"))
+					.andExpect(status().isOk())
+					.andExpect(jsonPath("$[0].dueDate").value(date))
+					.andExpect(jsonPath("$[0].overdue").value(dueDate.isBefore(LocalDate.of(2027, 1, 15))));
+		}
+		verify(service).create("Task", null, 2, dueDate);
+		verify(service).edit(5L, "Task", null, 2, dueDate);
+	}
+
+	@Test
+	void nullDueDateIsAcceptedOnBothWriteRoutes() throws Exception {
+		var body = "{\"name\":\"Task\",\"priority\":2,\"dueDate\":null}";
+		for (var request : List.of(post("/todos"), patch("/todos/5"))) {
+			mvc.perform(request.contentType(MediaType.APPLICATION_JSON).content(body))
+					.andExpect(status().isOk());
+		}
+		verify(service).create("Task", null, 2, null);
+		verify(service).edit(5L, "Task", null, 2, null);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {
+		"\"2025-02-29\"", "\"1900-02-29\"", "\"2027-02-30\"", "\"2027-04-31\"", "\"2027-13-01\"",
+		"\"2027-00-01\"", "\"2027-01-00\"", "\"2027-01-15T00:00:00\"", "\"2027-01-15Z\"", "\"2027-1-5\"",
+		"\"15/01/2027\"", "\"\"", "\" 2027-01-15\"", "\"2027-01-15 \"", "\"+10000-01-01\"",
+		"20270115", "[2027,1,15]", "{}", "true"
+	})
+	void invalidDueDateRepresentationDoesNotReachService(String value) throws Exception {
+		for (var request : List.of(post("/todos"), patch("/todos/5"))) {
+			mvc.perform(request.contentType(MediaType.APPLICATION_JSON)
+					.content("{\"name\":\"Task\",\"priority\":2,\"dueDate\":" + value + "}"))
+					.andExpect(status().isBadRequest())
+					.andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+					.andExpect(jsonPath("$.code").value("INVALID_REQUEST_BODY"));
+		}
+		verifyNoInteractions(service);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"0999-12-31", "0000-01-01"})
+	void dueDatesBelowTheSupportedRangeProduceFieldErrors(String value) throws Exception {
+		for (var request : List.of(post("/todos"), patch("/todos/5"))) {
+			mvc.perform(request.contentType(MediaType.APPLICATION_JSON)
+					.content("{\"name\":\"Task\",\"priority\":2,\"dueDate\":\"" + value + "\"}"))
+					.andExpect(status().isBadRequest())
+					.andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+					.andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+					.andExpect(jsonPath("$.errors[0].field").value("dueDate"))
+					.andExpect(jsonPath("$.errors[0].message").value("Due date must be between 1000-01-01 and 9999-12-31."));
+		}
+		verifyNoInteractions(service);
+	}
+
+	@ParameterizedTest
+	@ValueSource(booleans = {true, false})
+	void completionAndReopeningRecalculateOverdueWithoutChangingTheDate(boolean done) throws Exception {
+		var task = new Todo("Task", null, 1, LocalDate.of(2027, 1, 14));
+		task.setId(5L);
+		task.setDone(done);
+		when(service.setDone(5L, done)).thenReturn(List.of(task));
+
+		mvc.perform(patch("/todos/5/done").contentType(MediaType.APPLICATION_JSON)
+				.content("{\"done\":" + done + ",\"dueDate\":null,\"overdue\":" + done + "}"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$[0].done").value(done))
+				.andExpect(jsonPath("$[0].dueDate").value("2027-01-14"))
+				.andExpect(jsonPath("$[0].overdue").value(!done));
+		verify(service).setDone(5L, done);
+	}
+
+	@Test
+	void oneDatePerListEvenIfMidnightPassesDuringMapping() {
+		var zone = ZoneId.of("America/Maceio");
+		var before = Clock.fixed(Instant.parse("2027-01-16T02:59:59Z"), zone);
+		var after = Clock.fixed(Instant.parse("2027-01-16T03:00:00Z"), zone);
+		var changingClock = mock(Clock.class);
+		when(changingClock.getZone()).thenReturn(zone);
+		when(changingClock.instant()).thenReturn(before.instant(), after.instant());
+		var due = LocalDate.of(2027, 1, 15);
+		when(service.list()).thenReturn(List.of(new Todo("A", null, 1, due), new Todo("B", null, 1, due)));
+		var controller = new TodoController(service, changingClock);
+
+		assertThat(controller.list()).noneMatch(TodoResponse::overdue);
+		assertThat(controller.list()).allMatch(TodoResponse::overdue);
+		verify(changingClock, times(2)).instant();
+		verify(service, times(2)).list();
+		verifyNoMoreInteractions(service);
+	}
+
+	@Test
+	void sameInstantCanBeOverdueInUtcAndStillDueTodayInMaceio() {
+		var instant = Instant.parse("2027-01-16T01:00:00Z");
+		var due = LocalDate.of(2027, 1, 15);
+		when(service.list()).thenReturn(List.of(new Todo("Task", null, 1, due)));
+		var maceio = new TodoController(service, Clock.fixed(instant, ZoneId.of("America/Maceio")));
+		var utc = new TodoController(service, Clock.fixed(instant, ZoneId.of("UTC")));
+
+		assertThat(maceio.list().getFirst().overdue()).isFalse();
+		assertThat(utc.list().getFirst().overdue()).isTrue();
+	}
+
 	@Test
 	void deleteReturnsTheList() throws Exception {
 		when(service.delete(42L)).thenReturn(responseTasks());
@@ -241,10 +370,10 @@ class TodoControllerTests {
 	}
 
 	private static List<Todo> responseTasks() {
-		var completed = new Todo("Write notes", null, 2);
+		var completed = new Todo("Write notes", null, 2, LocalDate.of(2027, 1, 14));
 		completed.setId(7L);
 		completed.setDone(true);
-		var pending = new Todo("Buy coffee", "", 1);
+		var pending = new Todo("Buy coffee", "", 1, null);
 		pending.setId(5L);
 		return List.of(completed, pending);
 	}

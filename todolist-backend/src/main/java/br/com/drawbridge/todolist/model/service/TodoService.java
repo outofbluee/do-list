@@ -1,5 +1,6 @@
 package br.com.drawbridge.todolist.model.service;
 
+import java.time.LocalDate;
 import java.util.List;
 
 import org.springframework.data.domain.Sort;
@@ -22,8 +23,8 @@ public class TodoService {
 	}
 
 	@Transactional
-	public List<Todo> create(String name, String description, int priority) {
-		todoRepository.save(new Todo(name, description, priority));
+	public List<Todo> create(String name, String description, int priority, LocalDate dueDate) {
+		todoRepository.save(new Todo(name, description, priority, dueDate));
 		return list();
 	}
 
@@ -33,8 +34,8 @@ public class TodoService {
 	}
 
 	@Transactional
-	public List<Todo> edit(Long id, String name, String description, int priority) {
-		updateFields(requireTodo(id), name, description, priority);
+	public List<Todo> edit(Long id, String name, String description, int priority, LocalDate dueDate) {
+		updateFields(requireTodo(id), name, description, priority, dueDate);
 		return list();
 	}
 
@@ -57,9 +58,10 @@ public class TodoService {
 		return todoRepository.findById(id).orElseThrow(TodoNotFoundException::new);
 	}
 
-	private static void updateFields(Todo todo, String name, String description, int priority) {
+	private static void updateFields(Todo todo, String name, String description, int priority, LocalDate dueDate) {
 		todo.setName(name);
 		todo.setDescription(description);
 		todo.setPriority(priority);
+		todo.setDueDate(dueDate);
 	}
 }

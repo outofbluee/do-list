@@ -39,7 +39,7 @@ Os eventos abaixo seguem o [ADR 0001](adr/0001-task-state-model.md). Consulte os
 | `PENDING` | `DELETE` | Tarefa existente. | Fim do ciclo. Remove a tarefa. |
 | `COMPLETED` | `DELETE` | Tarefa existente. | Fim do ciclo. Remove a tarefa. |
 
-`EDIT` exige uma tarefa existente e preserva seu estado de conclusão. A edição abrange nome, descrição e prioridade. O vencimento está previsto para o CP04.
+`EDIT` exige uma tarefa existente e preserva seu estado de conclusão. A edição pela API abrange nome, descrição, prioridade e vencimento. O formulário visual atual edita os três primeiros campos.
 
 A exclusão encerra o ciclo de vida da tarefa e remove seu registro. Uma nova tentativa de excluir a mesma tarefa mantém o efeito da exclusão e retorna HTTP 404 com `TODO_NOT_FOUND`. O início e o fim do diagrama são marcadores conceituais.
 
@@ -56,11 +56,11 @@ stateDiagram-v2
     COMPLETED --> [*]: DELETE
 ```
 
-## Atraso como condição derivada (planejado)
+## Atraso como condição derivada na API
 
 A tarefa está atrasada quando `done` é `false`, há vencimento e a data de vencimento é estritamente anterior à data atual. Uma tarefa com vencimento hoje ainda está no prazo. Uma tarefa concluída ou sem vencimento fica fora da condição de atraso. Reabrir uma tarefa com vencimento passado volta a sujeitá-la à regra. A condição pode mudar com a passagem do tempo mesmo sem alteração no registro.
 
-O atraso será calculado a partir dos dados da tarefa. `LocalDate` é a opção em avaliação para representar o vencimento. O CP04 definirá como determinar a data atual, inclusive o fuso de referência.
+O backend armazena o vencimento como `LocalDate` e deriva o indicador a cada resposta. Todas as tarefas da mesma lista usam a mesma data de referência, lida do `Clock` configurado. O padrão é `America/Maceio`. A exibição de vencimento e atraso fica no CP04.2. [ADR 0002](adr/0002-due-date-and-reference-time-zone.md)
 
 ## Máquina da interface de edição
 

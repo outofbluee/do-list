@@ -1,5 +1,11 @@
 package br.com.drawbridge.todolist.model.entity;
 
+import java.time.LocalDate;
+
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -17,16 +23,20 @@ public class Todo {
 	private String description;
 	private boolean done;
 	private int priority;
+	@Column(name = "due_date")
+	@JdbcTypeCode(SqlTypes.LOCAL_DATE)
+	private LocalDate dueDate;
 
 	public Todo() {
 	}
 	
-	public Todo(String name, String description, int priority) {
+	public Todo(String name, String description, int priority, LocalDate dueDate) {
 		super();
 		this.name = name;
 		this.description = description;
 		this.done = false;
 		this.priority = priority;
+		this.dueDate = dueDate;
 	}
 
 	public Long getId() {
@@ -69,4 +79,15 @@ public class Todo {
 		this.priority = priority;
 	}
 
+	public LocalDate getDueDate() {
+		return dueDate;
+	}
+
+	public void setDueDate(LocalDate dueDate) {
+		this.dueDate = dueDate;
+	}
+
+	public boolean isOverdue(LocalDate today) {
+		return !done && dueDate != null && dueDate.isBefore(today);
+	}
 }

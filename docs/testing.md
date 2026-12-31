@@ -23,6 +23,8 @@ Para repetir o teste de precedência, execute também com um destino fictício. 
 (cd todolist-backend && SPRING_DATASOURCE_URL=jdbc:mysql://127.0.0.1:1/unused SPRING_DATASOURCE_DRIVER_CLASS_NAME=com.mysql.cj.jdbc.Driver ./mvnw clean test)
 ```
 
+A suíte do CP04.1 verifica o vencimento opcional no SQL `DATE` do H2, o cálculo de atraso com clocks controlados e a configuração do fuso, inclusive erro de inicialização. A evolução do esquema MySQL e a regressão integrada de navegador ficam no CP04.3.
+
 ## Chrome e ambientes descartáveis
 
 Instale o Playwright Core fora do projeto. Execute os comandos na mesma sessão. Ajuste `CHROME` para o executável local, se necessário.
@@ -71,7 +73,7 @@ Os identificadores correspondem aos [requisitos](requirements.md). As evidência
 | RF-06, RN-04 | Prioridade P1 a P3 no formulário e DTOs | MockMvc verifica faixa e tipos, Chrome verifica seleção e ordem | Validação de entrada na fronteira HTTP |
 | RF-07, RN-08, RN-09 | Edição inline via PATCH | Chrome com H2 valida os estados e o rascunho. Chrome com MySQL verifica os atributos, `done`, ordenação e persistência após recarga e recriação. | Uma requisição por vez na página |
 | RN-01, RN-03 | Nome e descrição validados pelos DTOs e formulário | MockMvc cobre limites, ausência, null e vazio conforme o campo. Chrome cobre validação local | Nome em campo de uma linha |
-| RF-08, RF-09, RN-05, RN-06, RN-10 a RN-12 | Planejados | [Modelo de estados](state-machine.md) e ADR 0001 | CP04, data e fuso a definir |
+| RF-08, RF-09, RN-05, RN-06, RN-10 a RN-12 | Vencimento e atraso disponíveis na API | MockMvc cobre calendário, tipos JSON e limites. H2 cobre SQL DATE, commit e rollback. Clock fixo cobre atraso e virada de dia. | Visual no CP04.2. Regressão MySQL e evolução do esquema no CP04.3. |
 | RF-10 | Planejado | Roadmap | CP05 |
 | RNF-01, RNF-02 | Hospedagem planejada | Roadmap | CP07, custos a avaliar |
 | RNF-03 | Parcial, DTOs, Compose e Nginx | MockMvc, distribuição de variáveis, privilégios e sondagens HTTP | Rotação e revisão de segurança |

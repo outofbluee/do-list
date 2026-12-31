@@ -45,11 +45,11 @@ class TodoServiceTests {
 
 	@Test
 	void createSavesTaskBeforeReturningRefreshedList() {
-		var task = new Todo("Buy coffee", "", 1);
-		var existing = new Todo("Read book", "", 2);
+		var task = new Todo("Buy coffee", "", 1, null);
+		var existing = new Todo("Read book", "", 2, null);
 		when(repository.findAll(LIST_ORDER)).thenReturn(List.of(task, existing));
 
-		var result = service.create("Buy coffee", "", 1);
+		var result = service.create("Buy coffee", "", 1, null);
 
 		var calls = inOrder(repository);
 		var created = ArgumentCaptor.forClass(Todo.class);
@@ -63,8 +63,8 @@ class TodoServiceTests {
 
 	@Test
 	void listRequestsAscendingOrderByDonePriorityAndName() {
-		var first = new Todo("Buy coffee", "", 1);
-		var second = new Todo("Read book", "", 2);
+		var first = new Todo("Buy coffee", "", 1, null);
+		var second = new Todo("Read book", "", 2, null);
 		when(repository.findAll(LIST_ORDER)).thenReturn(List.of(first, second));
 
 		var result = service.list();
@@ -78,7 +78,7 @@ class TodoServiceTests {
 	void editChangesOnlyEditableFields(boolean done) {
 		var task = existingTask(done);
 
-		var result = service.edit(5L, "Read book", null, 3);
+		var result = service.edit(5L, "Read book", null, 3, null);
 
 		assertThat(result).containsExactly(task);
 		assertThat(task.getId()).isEqualTo(5L);
@@ -120,11 +120,11 @@ class TodoServiceTests {
 	@ParameterizedTest
 	@ValueSource(booleans = {false, true})
 	void deleteRemovesExistingTaskBeforeReturningRemainingTasks(boolean done) {
-		var task = new Todo("Buy coffee", "Beans", 1);
+		var task = new Todo("Buy coffee", "Beans", 1, null);
 		task.setId(5L);
 		task.setDone(done);
 		when(repository.findById(5L)).thenReturn(Optional.of(task));
-		var remaining = new Todo("Read book", "", 2);
+		var remaining = new Todo("Read book", "", 2, null);
 		when(repository.findAll(LIST_ORDER)).thenReturn(List.of(remaining));
 
 		var result = service.delete(5L);
@@ -149,14 +149,14 @@ class TodoServiceTests {
 
 	private static Stream<Arguments> existingTaskOperations() {
 		return Stream.of(
-				Arguments.of("edit", (Consumer<TodoService>) service -> service.edit(5L, "Read", null, 1)),
+				Arguments.of("edit", (Consumer<TodoService>) service -> service.edit(5L, "Read", null, 1, null)),
 				Arguments.of("complete", (Consumer<TodoService>) service -> service.setDone(5L, true)),
 				Arguments.of("reopen", (Consumer<TodoService>) service -> service.setDone(5L, false)),
 				Arguments.of("delete", (Consumer<TodoService>) service -> service.delete(5L)));
 	}
 
 	private Todo existingTask(boolean done) {
-		var task = new Todo("Buy coffee", "Beans", 1);
+		var task = new Todo("Buy coffee", "Beans", 1, null);
 		task.setId(5L);
 		task.setDone(done);
 		when(repository.findById(5L)).thenReturn(Optional.of(task));

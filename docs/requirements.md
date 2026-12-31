@@ -15,8 +15,8 @@ O CP00 documenta o estado do projeto e o planejamento. Consulte a [arquitetura](
 | RF-05 | Reabrir tarefas. | A interface envia `done = false` no mesmo PATCH. |
 | RF-06 | Definir prioridades. | Disponível na criação e na edição, com opções P1 a P3. O backend exige um inteiro nessa faixa na criação e na edição. |
 | RF-07 | Editar nome, descrição e prioridade. | Disponível na própria lista para tarefas pendentes e concluídas, por `PATCH /todos/{id}`. A interface preserva o rascunho após falhas e permite cancelar. |
-| RF-08 | Definir, alterar e remover a data de vencimento. | Planejado. |
-| RF-09 | Identificar tarefas atrasadas. | Planejado. |
+| RF-08 | Definir, alterar e remover a data de vencimento. | Disponível pela API. Integração visual planejada no CP04.2. |
+| RF-09 | Identificar tarefas atrasadas. | A API retorna `overdue` calculado. Indicação na interface planejada no CP04.2. |
 | RF-10 | Proteger o acesso ao sistema por autenticação. | Planejado. |
 
 ## Requisitos não funcionais
@@ -58,9 +58,10 @@ O CP00 documenta o estado do projeto e o planejamento. Consulte a [arquitetura](
 - Exigir autenticação no sistema publicado.
 - Realizar o redesign visual posteriormente, com outra IA.
 
+- Representar o vencimento por `LocalDate`, com `America/Maceio` como fuso de referência padrão. [ADR 0002](adr/0002-due-date-and-reference-time-zone.md)
+
 ## Decisões pendentes
 
-- Avaliar `LocalDate` para o vencimento e definir o fuso de referência para a data atual.
 - Definir a estratégia de autenticação.
 - Comparar MySQL e PostgreSQL. A troca é permitida quando houver vantagens justificadas.
 - Avaliar hospedagem conjunta e separada, levando em conta custo, persistência e cold start.
