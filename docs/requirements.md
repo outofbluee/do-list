@@ -13,8 +13,8 @@ O CP00 documenta o estado do projeto e o planejamento. Consulte a [arquitetura](
 | RF-03 | Excluir tarefas. | Disponível para tarefas pendentes e concluídas. A API retorna HTTP 404 para uma tarefa já ausente. |
 | RF-04 | Concluir tarefas. | A interface envia `done = true` no PATCH de conclusão. |
 | RF-05 | Reabrir tarefas. | A interface envia `done = false` no mesmo PATCH. |
-| RF-06 | Definir prioridades. | Disponível na criação, com opções P1 a P3. O backend exige um inteiro nessa faixa na criação e na edição. |
-| RF-07 | Editar nome, descrição e prioridade. | Disponível no backend em `PATCH /todos/{id}` para tarefas existentes de ambos os estados. A edição visual está prevista para o CP03. |
+| RF-06 | Definir prioridades. | Disponível na criação e na edição, com opções P1 a P3. O backend exige um inteiro nessa faixa na criação e na edição. |
+| RF-07 | Editar nome, descrição e prioridade. | Disponível na própria lista para tarefas pendentes e concluídas, por `PATCH /todos/{id}`. A interface preserva o rascunho após falhas e permite cancelar. |
 | RF-08 | Definir, alterar e remover a data de vencimento. | Planejado. |
 | RF-09 | Identificar tarefas atrasadas. | Planejado. |
 | RF-10 | Proteger o acesso ao sistema por autenticação. | Planejado. |

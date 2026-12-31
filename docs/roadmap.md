@@ -7,7 +7,7 @@ Cada checkpoint segue o [processo de desenvolvimento](development-workflow.md). 
 | CP00 — Discovery & Planning | Concluído | Documentar requisitos, arquitetura existente e conceitual, máquinas de estados e processo de desenvolvimento. Registrar a decisão de manter `done`. |
 | CP01 — Rebranding | Concluído | Alinhar o nome DO List nas referências do projeto, confirmar a URL oficial e documentar a seleção de modelo e esforço para tarefas do Codex. |
 | CP02 — Technical Foundation | Concluído | Estabelecer a base para evolução da API, com validação de entradas, configuração de ambiente, tratamento de erros e testes relevantes. Preservar os fluxos existentes. |
-| CP03 — Task Editing | Planejado | Integrar a interface de edição ao PATCH de nome, descrição e prioridade para tarefas pendentes e concluídas. Preservar `done` e tratar falhas na interface. |
+| CP03 — Task Editing | Concluído | Integrar a interface de edição ao PATCH de nome, descrição e prioridade para tarefas pendentes e concluídas. Preservar `done` e tratar falhas na interface. |
 | CP04 — Due Dates | Planejado | Definir a representação e o fuso de referência do vencimento. Permitir definir, alterar e remover a data, aceitar datas passadas e identificar atraso pela regra derivada. |
 | CP05 — Authentication & Security | Planejado | Definir e implementar a estratégia de autenticação. Proteger credenciais e revisar controles de acesso, CORS e renderização de conteúdo fornecido pelo usuário. |
 | CP06 — Production Readiness | Planejado | Preparar configuração de produção, confirmar a escolha do banco, preservar a execução por Docker, definir a estratégia de migração de esquema e verificar a persistência dos dados após reinicializações. |
@@ -33,6 +33,6 @@ O CP02.5 migrou a conclusão para `PATCH /todos/{id}/done`, removeu o PUT legado
 
 A base técnica cobre os cinco endpoints, DTOs e erros MVC, transações, o ciclo de conclusão, o cliente HTTP e a configuração por ambiente. A referência para revisão reúne 119 testes Java, 37 testes JavaScript, Chrome com H2 e Chrome com MySQL no Compose descartável. A publicação, autenticação e persistência em produção seguem planejadas.
 
-O início do CP03 depende da revisão e aprovação final do CP02 conforme o processo do projeto. A edição visual usará o PATCH já testado nos dois estados.
+Com o CP02 aprovado, o CP03 integrou a edição inline ao PATCH nos dois estados. A [regressão](testing.md) cobre os fluxos de edição, recuperação e persistência.
 
 Consulte os [requisitos](requirements.md) para os critérios funcionais e não funcionais e a [arquitetura](architecture.md) para os riscos e as divergências da configuração atual.

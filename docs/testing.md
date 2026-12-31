@@ -42,7 +42,7 @@ Os dois comandos criam e excluem tarefas. Cada um determina os próprios destino
 
 O [teste de navegador](../tests/frontend/browser.cjs) inicia um servidor estático em loopback e o Maven Wrapper com `spring-boot:test-run`. As portas são dinâmicas. O processo deve anunciar o perfil `test`, a URL H2 em memória e o caminho aleatório da execução. O servidor entrega a URL dessa API como texto. O teste encerra o servidor e o grupo de processos criado para o backend.
 
-A criação, consulta, mudança de estado, recarga e exclusão usam a API real. O Playwright simula a falha inicial, bloqueios de resposta, falhas HTTP e de rede e uma resposta 200 incompatível. No cenário de resposta perdida, ele encaminha o POST ao servidor e descarta a resposta. A suíte conta o POST e verifica a criação única por GET. Também testa teclado, toque emulado, texto com marcação, lista e rascunho preservados, liberação dos controles e ausência de PUT na interface.
+A criação, consulta, edição, mudança de estado, recarga e exclusão usam a API real. O Playwright simula a falha inicial, bloqueios de resposta, falhas HTTP e de rede e uma resposta 200 incompatível. Nos cenários de resposta perdida, ele encaminha o POST ou PATCH ao servidor e descarta a resposta. A suíte conta as escritas e confirma o resultado por GET. Na edição, também verifica rascunho preservado com a lista reconciliada, foco, cancelamento, erros por campo, 404 após exclusão real, bloqueio de solicitações simultâneas, troca com e sem escrita, recuperação após troca rejeitada e operações independentes durante a edição. Também testa a visibilidade dos botões com mouse, teclado e toque emulado, texto com marcação, lista e rascunho preservados, liberação dos controles e ausência de PUT na interface.
 
 ### Docker Compose com MySQL
 
@@ -52,7 +52,7 @@ Em Linux, a suíte aceita Docker Engine local por `/var/run/docker.sock` ou `/ru
 
 1. O script ignora o arquivo de ambiente local, gera senhas em memória e usa um nome aleatório de projeto. Um override em memória troca os três nomes de contêineres, limita frontend e API ao loopback e remove a publicação do MySQL. Verifica o modelo efetivo antes de subir e confere que os nomes estão livres.
 2. O Compose aguarda o healthcheck autenticado. O teste confere os rótulos, a rede, o volume montado, as portas, as concessões da conta da aplicação e a presença de sessão no banco. Aguarda uma lista da API com prazo limitado.
-3. O Chrome carrega a configuração real do Nginx. Cria três tarefas, verifica os três critérios de ordenação, conclui e reabre. O cliente REST do teste edita nos dois estados, verifica campos protegidos e provoca 400, 404 e 405. A suíte verifica CORS e consulta caminhos privados que devem devolver 404.
+3. O Chrome carrega a configuração real do Nginx. Cria três tarefas, verifica os três critérios de ordenação, conclui e reabre. A edição visual altera nome, descrição e prioridade nos dois estados e verifica ordem, campos persistidos e recarga. A suíte troca de editor após uma gravação e conclui outra tarefa antes de salvar explicitamente o rascunho atual. O cliente REST também edita nos dois estados, verifica campos protegidos e provoca 400, 404 e 405. A suíte verifica CORS e consulta caminhos privados que devem devolver 404.
 4. O script recria os três contêineres com outra porta pública da API. Compara as imagens, o volume e os registros completos, inclusive IDs. Uma nova página usa o novo endereço e exclui tarefas nos dois estados.
 5. A limpeza em `finally` usa o projeto descartável, incluindo o volume e as imagens locais do projeto. O script verifica a ausência dos nomes após a limpeza. Se o processo sofrer encerramento forçado ou o daemon ficar indisponível, confira os recursos pelo nome aleatório impresso e pelos rótulos do Compose antes de qualquer remoção manual.
 
@@ -69,8 +69,8 @@ Os identificadores correspondem aos [requisitos](requirements.md). As evidência
 | RF-03, RN-13 | Exclusão e exigência de tarefa existente no service | Integração transacional e testes unitários verificam ambos os estados, ausência e interrupção sem inserção | Exclusão repetida retorna 404 |
 | RF-04, RF-05, RN-07 | Conclusão e reabertura pelo PATCH de estado | Chrome, Mockito e integração verificam transições, repetição e preservação dos atributos | Concorrência entre clientes em aberto |
 | RF-06, RN-04 | Prioridade P1 a P3 no formulário e DTOs | MockMvc verifica faixa e tipos, Chrome verifica seleção e ordem | Validação de entrada na fronteira HTTP |
-| RF-07, RN-08, RN-09 | Edição disponível na API | Edição pelo service em H2 e por PATCH no MySQL, preservando done | Interface no CP03 |
-| RN-01, RN-03 | Nome e descrição validados pelos DTOs e formulário | MockMvc cobre limites, ausência, null e vazio conforme o campo. Chrome cobre validação local | Campos de uma linha |
+| RF-07, RN-08, RN-09 | Edição inline via PATCH | Chrome com H2 valida os estados e o rascunho. Chrome com MySQL verifica os atributos, `done`, ordenação e persistência após recarga e recriação. | Uma requisição por vez na página |
+| RN-01, RN-03 | Nome e descrição validados pelos DTOs e formulário | MockMvc cobre limites, ausência, null e vazio conforme o campo. Chrome cobre validação local | Nome em campo de uma linha |
 | RF-08, RF-09, RN-05, RN-06, RN-10 a RN-12 | Planejados | [Modelo de estados](state-machine.md) e ADR 0001 | CP04, data e fuso a definir |
 | RF-10 | Planejado | Roadmap | CP05 |
 | RNF-01, RNF-02 | Hospedagem planejada | Roadmap | CP07, custos a avaliar |

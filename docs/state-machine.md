@@ -4,7 +4,7 @@ Uma máquina de estados descreve como eventos mudam o estado de um objeto. Uma t
 
 ## Comportamento atual
 
-A entidade `Todo` persiste o campo `boolean done`. A API cria toda tarefa com `done = false`. A interface usa `PATCH /todos/{id}/done` para solicitar o estado desejado e `DELETE /todos/{id}` para excluir. O backend oferece `PATCH /todos/{id}` para edição.
+A entidade `Todo` persiste o campo `boolean done`. A API cria toda tarefa com `done = false`. A interface usa `PATCH /todos/{id}/done` para solicitar o estado desejado e `DELETE /todos/{id}` para excluir. A edição inline usa `PATCH /todos/{id}`.
 
 ## Comunicação da interface
 
@@ -16,7 +16,7 @@ A entidade `Todo` persiste o campo `boolean done`. A API cria toda tarefa com `d
 | Falha | A interface mantém os campos e a lista anterior, se houver, e libera os controles. A falha inicial não indica lista vazia. |
 | Atualização manual | “Refresh list” executa um GET após falhas, sem repetir a escrita. |
 
-O bloqueio vale para uma página. Outras abas e clientes podem alterar os dados. Esse fluxo já atende às operações disponíveis e independe da futura máquina de edição visual.
+O bloqueio vale para uma página. Outras abas e clientes podem alterar os dados. Uma única requisição pode estar em andamento por página. A sessão de edição segue a máquina de estados abaixo.
 
 ## Ciclo de vida implementado no backend
 
@@ -39,7 +39,7 @@ Os eventos abaixo seguem o [ADR 0001](adr/0001-task-state-model.md). Consulte os
 | `PENDING` | `DELETE` | Tarefa existente. | Fim do ciclo. Remove a tarefa. |
 | `COMPLETED` | `DELETE` | Tarefa existente. | Fim do ciclo. Remove a tarefa. |
 
-`EDIT` exige uma tarefa existente e preserva seu estado de conclusão. A edição abrange nome, descrição e prioridade. A interface de edição está prevista para o CP03 e o vencimento para o CP04.
+`EDIT` exige uma tarefa existente e preserva seu estado de conclusão. A edição abrange nome, descrição e prioridade. O vencimento está previsto para o CP04.
 
 A exclusão encerra o ciclo de vida da tarefa e remove seu registro. Uma nova tentativa de excluir a mesma tarefa mantém o efeito da exclusão e retorna HTTP 404 com `TODO_NOT_FOUND`. O início e o fim do diagrama são marcadores conceituais.
 
@@ -62,9 +62,17 @@ A tarefa está atrasada quando `done` é `false`, há vencimento e a data de ven
 
 O atraso será calculado a partir dos dados da tarefa. `LocalDate` é a opção em avaliação para representar o vencimento. O CP04 definirá como determinar a data atual, inclusive o fuso de referência.
 
-## Máquina proposta para a interface de edição
+## Máquina da interface de edição
 
-Os estados abaixo descrevem o formulário no navegador. Durante a edição e o salvamento, a interface mantém um rascunho separado dos dados confirmados da tarefa.
+O lápis abre um formulário dentro do item e foca o nome. Uma única sessão associa o ID da tarefa aos campos do formulário, que guardam o rascunho separado da lista confirmada. A descrição `null` aparece vazia e continua `null` enquanto o campo estiver vazio. Apagar uma descrição preenchida envia `""`. Os campos seguem a mesma validação de nome, descrição e prioridade da criação, e os valores são enviados sem trim.
+
+Save valida e envia o rascunho. Cancel e Escape encerram a edição e descartam o rascunho. Clicar fora do editor ou no lápis da tarefa atual deixa a sessão como está.
+
+Ao selecionar outra tarefa, o navegador compara nome, descrição e prioridade do rascunho com os valores na abertura e com os dados confirmados mais recentes. Se o rascunho corresponde a qualquer um deles, a troca dispensa PATCH. Caso contrário, a troca usa a mesma validação e salvamento de Save. Só o sucesso abre o editor de destino, usando os dados confirmados pelo servidor. Uma falha descarta o pedido de troca e mantém a sessão. Se o destino sumiu após o sucesso, a interface informa a ausência e mantém a gravação confirmada.
+
+Criar, concluir, reabrir, excluir outra tarefa e atualizar a lista são operações independentes. A própria tarefa em edição pode mudar de estado de conclusão. Sua exclusão fica indisponível. As operações independentes preservam os campos e os erros do editor e não mudam seu estado para `SAVING`. Enquanto qualquer requisição está em andamento, a página desabilita os controles pertinentes, inclusive campos, Save e Cancel. Após salvar ou cancelar, o foco volta ao lápis da tarefa pelo ID ou ao nome de criação se a tarefa tiver desaparecido. Numa troca bem-sucedida, o foco vai para o nome da tarefa de destino.
+
+A interface só aceita uma resposta de edição que contenha uma lista válida com a tarefa editada. Falhas mantêm a lista confirmada, o rascunho e o editor aberto. Refresh list faz um GET sem repetir o PATCH. A lista recebida pode confirmar uma escrita cuja resposta se perdeu. O formulário permanece com os dados digitados. Quando a tarefa já não existe, o editor continua visível para que o usuário possa copiar ou cancelar o rascunho. Save e troca ficam indisponíveis até resolver essa sessão. As ações independentes continuam disponíveis.
 
 | Estado | Significado |
 | --- | --- |
@@ -78,11 +86,11 @@ Os estados abaixo descrevem o formulário no navegador. Durante a edição e o s
 | `IDLE` | Abrir edição. | `EDITING`. Inicializa o rascunho com os dados da tarefa. |
 | `EDITING` | Salvar com dados válidos na interface. | `SAVING`. Envia o rascunho. |
 | `EDITING` | Salvar com dados inválidos na interface. | `ERROR`. Exibe os erros de validação. |
-| `EDITING` | Cancelar. | `IDLE`. Descarta o rascunho. |
+| `EDITING` | Cancelar ou trocar sem escrita. | `IDLE`. Encerra a sessão atual. |
 | `SAVING` | Receber confirmação da API. | `IDLE`. Atualiza a lista com os dados confirmados. |
 | `SAVING` | Receber erro da API ou falha de comunicação. | `ERROR`. Exibe a falha e mantém o rascunho. |
 | `ERROR` | Retomar a edição. | `EDITING`. Permite corrigir o rascunho ou reenviá-lo após uma falha transitória. |
-| `ERROR` | Cancelar. | `IDLE`. Descarta o rascunho. |
+| `ERROR` | Cancelar ou trocar sem escrita. | `IDLE`. Encerra a sessão atual. |
 
 ```mermaid
 stateDiagram-v2
@@ -90,9 +98,9 @@ stateDiagram-v2
     IDLE --> EDITING: Abrir edição
     EDITING --> SAVING: Salvar com dados válidos
     EDITING --> ERROR: Dados inválidos
-    EDITING --> IDLE: Cancelar
+    EDITING --> IDLE: Cancelar ou trocar sem escrita
     SAVING --> IDLE: Confirmação da API
     SAVING --> ERROR: Falha no salvamento
     ERROR --> EDITING: Retomar edição
-    ERROR --> IDLE: Cancelar
+    ERROR --> IDLE: Cancelar ou trocar sem escrita
 ```

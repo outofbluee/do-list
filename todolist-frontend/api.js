@@ -73,6 +73,11 @@ export function createTodo({ name, description, priority }) {
     return request('POST', '', { name, description, priority });
 }
 
+export async function editTodo(id, { name, description, priority }) {
+    if (!validId(id)) throw new ApiError('INVALID_PARAMETER');
+    return request('PATCH', '/' + id, { name, description, priority });
+}
+
 export async function setTodoDone(id, done) {
     if (!validId(id)) throw new ApiError('INVALID_PARAMETER');
     return request('PATCH', '/' + id + '/done', { done });

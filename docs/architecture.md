@@ -22,10 +22,10 @@ flowchart LR
 
 | Componente | Responsabilidade atual |
 | --- | --- |
-| `todolist-frontend/index.html` | Estrutura o formulário de criação, o seletor de prioridades e a lista. |
+| `todolist-frontend/index.html` | Estrutura a lista e os formulários de criação e edição inline. |
 | `todolist-frontend/style.css` | Define layout, estilos, indicador de conclusão e cores de prioridade. |
 | `todolist-frontend/api.js` | Usa a URL carregada por `config.js` a partir de `api-url.txt` e centraliza o `fetch`, a leitura de erros e a verificação das listas JSON. |
-| `todolist-frontend/script.js` | Registra eventos, valida o formulário, controla a operação em andamento e renderiza a lista confirmada. |
+| `todolist-frontend/script.js` | Registra eventos, compartilha a validação dos formulários, controla operações e edições e renderiza a lista confirmada. |
 | `TodolistApplication` | Inicializa a aplicação Spring Boot. |
 | `TodoController` | Expõe `/todos`, valida os DTOs de entrada com Jakarta Validation, passa os campos validados ao service e converte as entidades retornadas em DTOs de resposta. A política CORS dessas rotas é definida por `TodoCorsConfiguration`. |
 | `TodoService` | Controla o ciclo de vida das tarefas e delimita as transações de leitura e escrita. Lista as tarefas em ordem crescente de `done`, `priority` e `name`, nessa sequência. |
@@ -56,13 +56,13 @@ O `GlobalExceptionHandler` estende o handler padrão do Spring MVC para definir 
 
 ### Comunicação da interface
 
-O navegador carrega módulos ES nativos. A criação envia nome, descrição e prioridade com P3 inicial. A validação conta unidades UTF-16 como `String.length()` e reproduz os espaços de `Character.isWhitespace` do Java 21. Os campos de texto de uma linha não preservam quebras de linha. O código não corta espaços nem trunca valores.
+O navegador carrega módulos ES nativos. A criação envia nome, descrição e prioridade com P3 inicial. A validação conta unidades UTF-16 como `String.length()` e reproduz os espaços de `Character.isWhitespace` do Java 21. O nome e a descrição de criação usam campos de uma linha. Na edição, a descrição usa uma área de texto que aceita quebras de linha. O código não corta espaços nem trunca valores.
 
-O cliente envia apenas `{"done":true}` ou `{"done":false}` no PATCH de conclusão. O PUT temporário foi removido após a verificação dessa migração. A edição visual continua prevista para o CP03.
+O cliente envia apenas `{"done":true}` ou `{"done":false}` no PATCH de conclusão. O PUT temporário foi removido após a verificação dessa migração. Na edição inline, o cliente envia nome, descrição e prioridade por `PATCH /todos/{id}`. Save e a troca com alterações usam o mesmo salvamento. As operações independentes atualizam a lista na ordem recebida e reposicionam o editor pelo ID, preservando seu rascunho. A [máquina de edição](state-machine.md#máquina-da-interface-de-edição) descreve a detecção de alterações, o bloqueio durante requisições e a recuperação após erro.
 
 O módulo HTTP verifica o status, o tipo de conteúdo, o array e os tipos necessários à exibição. Aceita descrição nula ou vazia e mantém a ordem recebida, sem reaplicar limites de entrada a registros antigos. A [máquina de comunicação](state-machine.md#comunicação-da-interface) mantém os dados confirmados enquanto aguarda uma resposta válida.
 
-A interface clona um template com SVG estático e usa `textContent` para dados e mensagens. Botões nativos com foco visível e o seletor de prioridade funcionam sem depender de hover. A conclusão informa seu estado por `aria-checked`. A região de status anuncia carregamento e falhas.
+A interface clona um template com SVG estático e usa `textContent` para dados e mensagens. Em dispositivos com mouse e hover, lápis e lixeira aparecem com o ponteiro ou com foco dentro da tarefa, mantendo seu espaço no layout. Em toque ou sem hover, ficam visíveis. Save e Cancel permanecem visíveis no editor. Os botões nativos têm foco visível. A conclusão informa seu estado por `aria-checked`. A região de status anuncia carregamento e falhas.
 
 ### Transações do TodoService
 
@@ -93,14 +93,14 @@ A [estratégia de testes](testing.md) relaciona as suítes Java e JavaScript, a 
 | DT-03 | Variáveis de ambiente e arquivos locais podem ser lidos por operadores do ambiente. Exceções inesperadas geram stack traces nos logs. | Rever acesso, retenção e dados sensíveis no CP05 e definir gestão de segredos no CP06. |
 | DT-04 | A atualização automática de esquema dificulta reproduzir mudanças. A imagem empacota o JAR com testes pulados. | Preservar o fluxo local. Definir migrações e critérios de validação de build no CP06. |
 | DT-05 | Uma requisição sem resposta pode manter controles bloqueados. Uma escrita pode ter sido efetivada apesar da falha de rede. | Revisar o timeout HTTP no CP08 com medições de latência. Preservar a conferência por GET e evitar repetição automática. |
-| DT-06 | Abas e clientes concorrentes podem sobrescrever alterações. | O bloqueio atual vale por página. Rever conflitos ao planejar a edição no CP03. |
+| DT-06 | Abas e clientes concorrentes podem sobrescrever alterações. | O bloqueio de requisições simultâneas vale por página. Rever conflitos se o uso simultâneo passar a exigir detecção de sobrescritas. |
 | DT-07 | IDs Long acima de 9.007.199.254.740.991 impedem o cliente de aceitar a lista. | O cliente rejeita arredondamentos. Rever a representação antes de exigir IDs maiores. |
 | DT-08 | Chamadas internas ao service podem contornar restrições dos DTOs. | A API é o consumidor atual. Rever validação ao incluir outros consumidores. |
 | DT-09 | Teclado e toque emulado cobrem apenas parte da experiência de uso. | Validar tecnologias assistivas e dispositivos físicos na revisão de interface do CP09. |
 
 ## Arquitetura planejada (TO-BE)
 
-O desenho mantém um frontend web, uma API e um banco relacional. A interface oferecerá edição, gerenciamento de vencimentos e indicação de atraso. A API exigirá autenticação para as operações protegidas. O banco guardará a data de vencimento opcional junto aos dados da tarefa. A regra de atraso será derivada conforme a [máquina de estados](state-machine.md).
+O desenho mantém um frontend web, uma API e um banco relacional. A interface oferecerá gerenciamento de vencimentos e indicação de atraso. A API exigirá autenticação para as operações protegidas. O banco guardará a data de vencimento opcional junto aos dados da tarefa. A regra de atraso será derivada conforme a [máquina de estados](state-machine.md).
 
 ```mermaid
 flowchart LR

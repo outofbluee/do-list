@@ -53,13 +53,47 @@
                     </div>
                 </div>
             </div>
-            <button type="button" class="btn-delete">
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-trash" viewBox="0 0 16 16">
-                    <path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0z"/>
-                    <path d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4zM2.5 3h11V2h-11z"/>
-                </svg>
-            </button>
+            <div class="todo-actions">
+                <button type="button" class="btn-edit">
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
+                        <path d="M2.5 10.5v3h3l8-8-3-3zM9 4l3 3" stroke-linejoin="round"/>
+                    </svg>
+                </button>
+                <button type="button" class="btn-delete">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-trash" viewBox="0 0 16 16">
+                        <path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0z"/>
+                        <path d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4zM2.5 3h11V2h-11z"/>
+                    </svg>
+                </button>
+            </div>
         </li>
+    </template>
+    <template id="edit-template">
+        <form class="todo-edit" aria-label="Edit task" novalidate>
+            <label>Name
+                <input name="name" required aria-describedby="edit-name-error">
+            </label>
+            <span id="edit-name-error" class="edit-field-error"></span>
+            <label>Description
+                <textarea name="description" rows="2" aria-describedby="edit-description-error"></textarea>
+            </label>
+            <span id="edit-description-error" class="edit-field-error"></span>
+            <label>Priority
+                <select name="priority" aria-describedby="edit-priority-error" required>
+                    <option value="" disabled>Select priority</option>
+                    <option value="1">P1</option>
+                    <option value="2">P2</option>
+                    <option value="3">P3</option>
+                </select>
+            </label>
+            <span id="edit-priority-error" class="edit-field-error"></span>
+            <p class="edit-unavailable" hidden>This task no longer exists. You can copy your draft or cancel.</p>
+            <div class="edit-status" role="status"></div>
+            <div class="todo-actions">
+                <button type="submit">Save</button>
+                <button type="button" class="edit-cancel">Cancel</button>
+            </div>
+        </form>
     </template>
     <script type="module" src="script.js"></script>
 </body>

@@ -18,4 +18,4 @@ Prepare o Chrome e o Playwright Core conforme o [guia de regressão](../../docs/
 node tests/frontend/browser.cjs
 ```
 
-O teste inicia e encerra o próprio servidor estático e a API em H2. A [regressão com MySQL](../../docs/testing.md#docker-compose-com-mysql) exercita também o arquivo público servido pelo Nginx após recriação dos contêineres.
+O teste inicia e encerra o próprio servidor estático e a API em H2. Os cenários de edição incluem teclado e toque emulado, cancelamento, validação, rascunho preservado, resposta perdida após gravação e tarefa removida durante a sessão. A [regressão com MySQL](../../docs/testing.md#docker-compose-com-mysql) exercita também o arquivo público servido pelo Nginx após recriação dos contêineres.

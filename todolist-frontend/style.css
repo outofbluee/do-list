@@ -157,7 +157,7 @@ padding: .4rem .8rem;
 */
 
 /* botão de delete */
-.btn-delete {
+.btn-delete, .btn-edit {
     font-size: 10px;
     font-weight: 300;
     letter-spacing: .08em;
@@ -172,12 +172,65 @@ padding: .4rem .8rem;
     margin-top: 2px;
 }
 
-#todo-list li:hover .btn-delete {
-    opacity: 1;
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
+    .btn-delete, .btn-edit {
+        opacity: 0;
+    }
+
+    #todo-list li:is(:hover, :focus-within) :is(.btn-delete, .btn-edit) {
+        opacity: 1;
+    }
 }
 
 .btn-delete:hover {
     color: var(--accent); 
+}
+
+.btn-edit:hover {
+    color: var(--color-white);
+}
+
+.todo-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    margin-left: auto;
+}
+
+#todo-list li.has-editor {
+    flex-wrap: wrap;
+}
+
+.todo-edit {
+    flex-basis: 100%;
+    display: grid;
+    gap: 0.45rem;
+    font-size: 1rem;
+    min-width: 0;
+}
+
+.todo-edit label {
+    display: grid;
+    gap: 0.25rem;
+}
+
+.todo-edit input, .todo-edit select, .todo-edit textarea, .todo-edit button {
+    font: inherit;
+    padding: 0.5rem;
+    min-width: 0;
+}
+
+.todo-edit textarea {
+    resize: vertical;
+}
+
+.edit-field-error, .edit-unavailable, .edit-status {
+    color: #ff9988;
+    font-size: 0.9rem;
+}
+
+.edit-field-error:empty, .edit-status:empty {
+    display: none;
 }
 
 #todo-list {

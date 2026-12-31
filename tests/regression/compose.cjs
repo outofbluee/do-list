@@ -254,8 +254,53 @@ async function exercise(saved) {
         await check.click();
         await idle();
         assert.deepEqual(calls, ['GET', 'POST', 'POST', 'POST', 'PATCH', 'PATCH']);
+        phase = 'edição visual no Chrome';
+        const created = await request('GET');
+        const editor = page.getByRole('form', { name: 'Edit task' });
+        // Exercise an unchanged null description through the real form and API.
+        const alfa = created.find(item => item.name === 'Alfa');
+        await request('PATCH', '/' + alfa.id, { name: 'Alfa', description: null, priority: 2 });
+        await page.reload();
+        await idle();
+        await page.getByRole('checkbox', { name: 'Alfa' }).click();
+        await idle();
+        const editName = editor.getByRole('textbox', { name: 'Name', exact: true });
+        await page.getByRole('button', { name: 'Edit Zulu', exact: true }).click();
+        for (const [name, updated, description, priority, done] of [
+            ['Zulu', 'Aardvark', 'UI pending', '1', false],
+            ['Alfa', 'Finished UI', null, '3', true]
+        ]) {
+            assert.equal(await editName.inputValue(), name);
+            await editName.fill(updated);
+            if (description !== null) await editor.getByRole('textbox', { name: 'Description' }).fill(description);
+            await editor.getByRole('combobox').selectOption(priority);
+            if (!done) {
+                await page.getByRole('button', { name: 'Edit Alfa', exact: true }).click();
+            } else {
+                await check.click();
+                await idle();
+                assert.equal(await check.getAttribute('aria-checked'), 'true');
+                assert.equal(await editName.inputValue(), updated);
+                assert.ok((await request('GET')).some(item => item.id === alfa.id && item.name === 'Alfa'));
+                await editor.getByRole('button', { name: 'Save' }).click();
+            }
+            await idle();
+            assert.equal(await page.getByRole('checkbox', { name: updated }).getAttribute('aria-checked'), String(done));
+            const list = await request('GET');
+            const { id } = created.find(item => item.name === name);
+            assert.deepEqual(list.find(item => item.id === id), {
+                id, name: updated, description, priority: Number(priority), done
+            });
+            assert.deepEqual(await titles.allTextContents(), list.map(item => item.name));
+        }
+        await check.click();
+        await idle();
+        await page.reload();
+        await idle();
+        assert.deepEqual(await titles.allTextContents(), ['Aardvark', 'Beta', 'Finished UI']);
+        assert.deepEqual(calls.slice(6), ['GET', 'PATCH', 'PATCH', 'PATCH', 'PATCH', 'PATCH', 'GET']);
         phase = 'contratos REST e erros reais';
-        const [task] = await request('GET');
+        const task = (await request('GET')).find(item => item.name === 'Beta');
         assert.equal(task.name, 'Beta');
         assert.equal(task.done, false);
         assert.ok(Number.isSafeInteger(task.id) && task.id > 0);
@@ -272,7 +317,7 @@ async function exercise(saved) {
         await request('DELETE', '/0', undefined, 400, 'INVALID_PARAMETER');
         await request('DELETE', '/9223372036854775807', undefined, 404, 'TODO_NOT_FOUND');
         const list = await request('GET');
-        assert.deepEqual(list.map(item => item.name), ['Alfa', 'Zulu', 'Final']);
+        assert.deepEqual(list.map(item => item.name), ['Aardvark', 'Final', 'Finished UI']);
         return list;
     });
 }

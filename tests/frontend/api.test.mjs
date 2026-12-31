@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { ApiError, listTodos, createTodo, setTodoDone, deleteTodo } from '../../todolist-frontend/api.js';
+import { ApiError, listTodos, createTodo, editTodo, setTodoDone, deleteTodo } from '../../todolist-frontend/api.js';
 
 const base = 'http://localhost:8090/todos';
 const task = { id: 12, name: 'Read', description: '', priority: 3, done: false };
@@ -38,6 +38,8 @@ test('GET accepts an empty list', async t => {
 
 for (const [method, path, action, body] of [
     ['POST', '', () => createTodo(task), { name: 'Read', description: '', priority: 3 }],
+    ['PATCH', '/12', () => editTodo(12, { ...task, description: null, extra: 'ignored' }),
+        { name: 'Read', description: null, priority: 3 }],
     ['PATCH', '/12/done', () => setTodoDone(12, true), { done: true }],
     ['PATCH', '/12/done', () => setTodoDone(12, false), { done: false }],
     ['DELETE', '/12', () => deleteTodo(12)]
@@ -90,6 +92,9 @@ test('unsafe IDs never reach fetch', async t => {
     const unsafe = Number.MAX_SAFE_INTEGER + 1;
     await assert.rejects(setTodoDone(unsafe, true), { code: 'INVALID_PARAMETER' });
     await assert.rejects(deleteTodo(unsafe), { code: 'INVALID_PARAMETER' });
+    for (const id of [unsafe, 0, -1, 1.5, '12']) {
+        await assert.rejects(editTodo(id, task), { code: 'INVALID_PARAMETER' });
+    }
     assert.equal(fetch.mock.callCount(), 0);
 });
 
@@ -109,12 +114,37 @@ test('custom public URL preserves the base path and normalizes trailing slashes'
     const fetch = mockApi(t, async () => Response.json([]), '  https://api.example:8443/tasks///\n');
     await client.listTodos();
     await client.setTodoDone(12, false);
+    await client.editTodo(12, task);
     assert.equal(fetch.mock.calls[0].arguments[0], 'https://api.example:8443/tasks/todos');
     assert.deepEqual(fetch.mock.calls[1].arguments, ['https://api.example:8443/tasks/todos/12/done', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: '{"done":false}'
     }]);
+    assert.deepEqual(fetch.mock.calls[2].arguments, ['https://api.example:8443/tasks/todos/12', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{"name":"Read","description":"","priority":3}'
+    }]);
+});
+
+test('edit exposes ProblemDetail and rejects an incompatible success', async t => {
+    const errors = [{ field: 'name', message: 'Name must not be blank.' }];
+    const responses = [
+        Response.json({ code: 'VALIDATION_ERROR', errors }, {
+            status: 400, headers: { 'Content-Type': 'application/problem+json' }
+        }),
+        Response.json([{ ...task, done: 'false' }])
+    ];
+    mockApi(t, async () => responses.shift());
+    await assert.rejects(editTodo(12, task), { code: 'VALIDATION_ERROR', status: 400, errors });
+    await assert.rejects(editTodo(12, task), { code: 'INVALID_RESPONSE', status: 200 });
+});
+
+test('edit reports network failure without retrying', async t => {
+    const fetch = mockApi(t, async () => { throw new TypeError('private'); });
+    await assert.rejects(editTodo(12, task), { code: 'NETWORK_ERROR' });
+    assert.equal(fetch.mock.callCount(), 1);
 });
 
 for (const [index, value] of ['', 'javascript:alert(1)', 'ftp://api.example', '//api.example',

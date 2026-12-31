@@ -1,9 +1,9 @@
 const { chromium } = require('playwright-core');
 
-async function withPage(frontend, base, run) {
+async function withPage(frontend, base, run, { hasTouch = true } = {}) {
     const browser = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome' });
     try {
-        const page = await browser.newPage({ hasTouch: true, serviceWorkers: 'block' });
+        const page = await browser.newPage({ hasTouch, serviceWorkers: 'block' });
         const api = base + '/todos';
         const blocked = [];
         await page.context().route('**/*', route => {

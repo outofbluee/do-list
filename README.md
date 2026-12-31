@@ -1,6 +1,6 @@
 # DO List
 
-Aplicação de gerenciamento de tarefas para uso pessoal e portfólio profissional. A interface permite criar tarefas com prioridade, listar, concluir, reabrir e excluir tarefas.
+Aplicação de gerenciamento de tarefas para uso pessoal e portfólio profissional. A interface permite criar, listar, editar, concluir, reabrir e excluir tarefas. Para editar nome, descrição ou prioridade, use o lápis ao lado da tarefa e escolha Save ou Cancel.
 
 ## Motivação
 
