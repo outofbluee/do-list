@@ -1,4 +1,5 @@
 import { loadApiUrl } from './config.js';
+import { isIsoDate } from './dates.js';
 
 let apiUrl;
 
@@ -21,7 +22,8 @@ function validId(id) {
 function isTodo(item) {
     return validId(item?.id) && typeof item.name === 'string'
         && (item.description === null || typeof item.description === 'string')
-        && typeof item.done === 'boolean' && Number.isInteger(item.priority);
+        && typeof item.done === 'boolean' && Number.isInteger(item.priority)
+        && (item.dueDate === null || isIsoDate(item.dueDate)) && typeof item.overdue === 'boolean';
 }
 
 async function request(method, path = '', data) {
@@ -69,13 +71,13 @@ export function listTodos() {
     return request('GET');
 }
 
-export function createTodo({ name, description, priority }) {
-    return request('POST', '', { name, description, priority });
+export function createTodo({ name, description, priority, dueDate = null }) {
+    return request('POST', '', { name, description, priority, dueDate });
 }
 
-export async function editTodo(id, { name, description, priority }) {
+export async function editTodo(id, { name, description, priority, dueDate = null }) {
     if (!validId(id)) throw new ApiError('INVALID_PARAMETER');
-    return request('PATCH', '/' + id, { name, description, priority });
+    return request('PATCH', '/' + id, { name, description, priority, dueDate });
 }
 
 export async function setTodoDone(id, done) {

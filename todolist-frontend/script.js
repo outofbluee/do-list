@@ -1,10 +1,12 @@
 import { ApiError, listTodos, createTodo, editTodo, setTodoDone, deleteTodo } from './api.js';
+import { formatDueDate, isIsoDate } from './dates.js';
 
 const form = document.querySelector('.content--add-todo');
 const fields = {
     name: document.querySelector('#input-new-todo-name'),
     description: document.querySelector('#input-new-todo-description'),
-    priority: document.querySelector('#priority-btn')
+    priority: document.querySelector('#priority-btn'),
+    dueDate: document.querySelector('#input-new-todo-due-date')
 };
 const feedback = document.querySelector('#feedback');
 const refresh = document.querySelector('#refresh');
@@ -29,7 +31,7 @@ function showFields(errors, targetFields = fields) {
     }
 }
 
-function validate({ name, description, priority }) {
+function validate({ name, description, priority, dueDate }, dateInput) {
     const errors = [];
     // Java Character.isWhitespace, including control separators but excluding non-breaking spaces.
     if (/^[\u0009-\u000d\u001c-\u0020\u1680\u2000-\u2006\u2008-\u200a\u2028\u2029\u205f\u3000]*$/u.test(name)) {
@@ -43,6 +45,9 @@ function validate({ name, description, priority }) {
     }
     if (!Number.isInteger(priority) || priority < 1 || priority > 3) {
         errors.push({ field: 'priority', message: 'Select a priority from P1 to P3.' });
+    }
+    if (dateInput.validity.badInput || (dueDate !== null && !isIsoDate(dueDate))) {
+        errors.push({ field: 'dueDate', message: 'Enter a valid due date between 1000-01-01 and 9999-12-31.' });
     }
     return errors;
 }
@@ -88,6 +93,15 @@ function renderTodo(todo) {
     const badge = row.querySelector('.priority-badge');
     badge.textContent = 'P' + todo.priority;
     badge.classList.add('p' + todo.priority);
+
+    if (todo.dueDate !== null) {
+        const due = row.querySelector('.todo-due');
+        const date = due.querySelector('time');
+        date.dateTime = todo.dueDate;
+        date.textContent = formatDueDate(todo.dueDate);
+        due.querySelector('.todo-overdue').hidden = !todo.overdue;
+        due.hidden = false;
+    }
 
     const checkbox = row.querySelector('.checkbox');
     checkbox.classList.toggle('checked', todo.done);
@@ -135,7 +149,8 @@ function renderList() {
 }
 
 function hasSameFields(first, second) {
-    return first.name === second.name && first.description === second.description && first.priority === second.priority;
+    return first.name === second.name && first.description === second.description
+        && first.priority === second.priority && first.dueDate === second.dueDate;
 }
 
 function readDraft() {
@@ -143,7 +158,8 @@ function readDraft() {
     return {
         name: draft.name.value === initial.name ? original.name : draft.name.value,
         description: draft.description.value === initial.description ? original.description : draft.description.value,
-        priority: draft.priority.value === initial.priority ? original.priority : Number(draft.priority.value)
+        priority: draft.priority.value === initial.priority ? original.priority : Number(draft.priority.value),
+        dueDate: draft.dueDate.value || null
     };
 }
 
@@ -160,7 +176,8 @@ function selectEditor(id) {
         const draft = readDraft();
         const confirmed = todos.find(todo => todo.id === edit.id);
         // A refresh can change confirmed values without changing what the user typed.
-        if (!hasSameFields(draft, edit.original) && !hasSameFields(draft, confirmed)) {
+        if (edit.fields.dueDate.validity.badInput
+            || (!hasSameFields(draft, edit.original) && !hasSameFields(draft, confirmed))) {
             saveDraft(draft, id);
             return;
         }
@@ -172,11 +189,13 @@ function selectEditor(id) {
 function openEdit(todo) {
     if (busy || edit) return;
     const editor = editTemplate.content.firstElementChild.cloneNode(true);
-    const editFields = Object.fromEntries(['name', 'description', 'priority']
+    const editFields = Object.fromEntries(['name', 'description', 'priority', 'dueDate']
         .map(field => [field, editor.elements.namedItem(field)]));
     editFields.name.value = todo.name;
     editFields.description.value = todo.description ?? '';
     editFields.priority.value = String(todo.priority);
+    editFields.dueDate.value = todo.dueDate ?? '';
+    bindDateClear(editor, editFields.dueDate);
     edit = {
         id: todo.id, state: 'EDITING', form: editor, fields: editFields,
         initial: Object.fromEntries(Object.entries(editFields).map(([field, control]) => [field, control.value])),
@@ -230,7 +249,7 @@ function saveEdit(event) {
 function saveDraft(task, nextId) {
     edit.state = 'EDITING';
     const { id, fields: draft } = edit;
-    const errors = validate(task);
+    const errors = validate(task, draft.dueDate);
     showFields(errors, draft);
     if (errors.length) {
         edit.state = 'ERROR';
@@ -301,15 +320,26 @@ async function run(operation, request, taskId, nextId) {
     }
 }
 
+function bindDateClear(container, input) {
+    container.querySelector('.clear-due-date').addEventListener('click', () => {
+        if (busy) return;
+        input.value = '';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.focus();
+    });
+}
+
+bindDateClear(form, fields.dueDate);
 form.addEventListener('submit', event => {
     event.preventDefault();
     if (busy) return;
     const task = {
         name: fields.name.value,
         description: fields.description.value,
-        priority: Number(fields.priority.value)
+        priority: Number(fields.priority.value),
+        dueDate: fields.dueDate.value || null
     };
-    const errors = validate(task);
+    const errors = validate(task, fields.dueDate);
     if (errors.length) {
         showFields(errors);
         showMessage('Check the highlighted fields.', true);

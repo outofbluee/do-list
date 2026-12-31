@@ -23,7 +23,7 @@ Para repetir o teste de precedência, execute também com um destino fictício. 
 (cd todolist-backend && SPRING_DATASOURCE_URL=jdbc:mysql://127.0.0.1:1/unused SPRING_DATASOURCE_DRIVER_CLASS_NAME=com.mysql.cj.jdbc.Driver ./mvnw clean test)
 ```
 
-A suíte do CP04.1 verifica o vencimento opcional no SQL `DATE` do H2, o cálculo de atraso com clocks controlados e a configuração do fuso, inclusive erro de inicialização. A evolução do esquema MySQL e a regressão integrada de navegador ficam no CP04.3.
+A suíte do CP04.1 verifica o vencimento opcional no SQL `DATE` do H2, o cálculo de atraso com clocks controlados e a configuração do fuso, inclusive erro de inicialização. A evolução do esquema MySQL e a regressão integrada de navegador com MySQL ficam no CP04.3.
 
 ## Chrome e ambientes descartáveis
 
@@ -45,6 +45,8 @@ Os dois comandos criam e excluem tarefas. Cada um determina os próprios destino
 O [teste de navegador](../tests/frontend/browser.cjs) inicia um servidor estático em loopback e o Maven Wrapper com `spring-boot:test-run`. As portas são dinâmicas. O processo deve anunciar o perfil `test`, a URL H2 em memória e o caminho aleatório da execução. O servidor entrega a URL dessa API como texto. O teste encerra o servidor e o grupo de processos criado para o backend.
 
 A criação, consulta, edição, mudança de estado, recarga e exclusão usam a API real. O Playwright simula a falha inicial, bloqueios de resposta, falhas HTTP e de rede e uma resposta 200 incompatível. Nos cenários de resposta perdida, ele encaminha o POST ou PATCH ao servidor e descarta a resposta. A suíte conta as escritas e confirma o resultado por GET. Na edição, também verifica rascunho preservado com a lista reconciliada, foco, cancelamento, erros por campo, 404 após exclusão real, bloqueio de solicitações simultâneas, troca com e sem escrita, recuperação após troca rejeitada e operações independentes durante a edição. Também testa a visibilidade dos botões com mouse, teclado e toque emulado, texto com marcação, lista e rascunho preservados, liberação dos controles e ausência de PUT na interface.
+
+Os testes de vencimento usam datas claramente passadas ou futuras. Exercitam entrada incompleta no seletor nativo, erros de campo, respostas incompatíveis, troca de editor com e sem escrita, preservação durante ações independentes e reconciliação após perda de resposta. O cenário usa teclado, toque emulado e viewport de 375 px.
 
 ### Docker Compose com MySQL
 
@@ -73,7 +75,7 @@ Os identificadores correspondem aos [requisitos](requirements.md). As evidência
 | RF-06, RN-04 | Prioridade P1 a P3 no formulário e DTOs | MockMvc verifica faixa e tipos, Chrome verifica seleção e ordem | Validação de entrada na fronteira HTTP |
 | RF-07, RN-08, RN-09 | Edição inline via PATCH | Chrome com H2 valida os estados e o rascunho. Chrome com MySQL verifica os atributos, `done`, ordenação e persistência após recarga e recriação. | Uma requisição por vez na página |
 | RN-01, RN-03 | Nome e descrição validados pelos DTOs e formulário | MockMvc cobre limites, ausência, null e vazio conforme o campo. Chrome cobre validação local | Nome em campo de uma linha |
-| RF-08, RF-09, RN-05, RN-06, RN-10 a RN-12 | Vencimento e atraso disponíveis na API | MockMvc cobre calendário, tipos JSON e limites. H2 cobre SQL DATE, commit e rollback. Clock fixo cobre atraso e virada de dia. | Visual no CP04.2. Regressão MySQL e evolução do esquema no CP04.3. |
+| RF-08, RF-09, RN-05, RN-06, RN-10 a RN-12 | Vencimento nos formulários e atraso indicado na lista | JavaScript cobre calendário, payload e respostas. Chrome com H2 cobre formulários, rascunho e persistência após recarga. MockMvc e Clock fixo cobrem o contrato e a virada de dia. | Regressão MySQL e evolução do esquema no CP04.3. |
 | RF-10 | Planejado | Roadmap | CP05 |
 | RNF-01, RNF-02 | Hospedagem planejada | Roadmap | CP07, custos a avaliar |
 | RNF-03 | Parcial, DTOs, Compose e Nginx | MockMvc, distribuição de variáveis, privilégios e sondagens HTTP | Rotação e revisão de segurança |

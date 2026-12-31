@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { ApiError, listTodos, createTodo, editTodo, setTodoDone, deleteTodo } from '../../todolist-frontend/api.js';
 
+import { formatDueDate, isIsoDate } from '../../todolist-frontend/dates.js';
+
 const base = 'http://localhost:8090/todos';
-const task = { id: 12, name: 'Read', description: '', priority: 3, done: false };
+const task = { id: 12, name: 'Read', description: '', priority: 3, done: false, dueDate: null, overdue: false };
 
 const localConfig = await readFile(new URL('../../todolist-frontend/api-url.txt', import.meta.url), 'utf8');
 
@@ -37,9 +39,13 @@ test('GET accepts an empty list', async t => {
 });
 
 for (const [method, path, action, body] of [
-    ['POST', '', () => createTodo(task), { name: 'Read', description: '', priority: 3 }],
+    ['POST', '', () => createTodo(task), { name: 'Read', description: '', priority: 3, dueDate: null }],
+    ['POST', '', () => createTodo({ ...task, dueDate: '2000-02-29', overdue: true, extra: 'ignored' }),
+        { name: 'Read', description: '', priority: 3, dueDate: '2000-02-29' }],
     ['PATCH', '/12', () => editTodo(12, { ...task, description: null, extra: 'ignored' }),
-        { name: 'Read', description: null, priority: 3 }],
+        { name: 'Read', description: null, priority: 3, dueDate: null }],
+    ['PATCH', '/12', () => editTodo(12, { ...task, dueDate: '2027-01-15', overdue: true }),
+        { name: 'Read', description: '', priority: 3, dueDate: '2027-01-15' }],
     ['PATCH', '/12/done', () => setTodoDone(12, true), { done: true }],
     ['PATCH', '/12/done', () => setTodoDone(12, false), { done: false }],
     ['DELETE', '/12', () => deleteTodo(12)]
@@ -114,7 +120,7 @@ test('custom public URL preserves the base path and normalizes trailing slashes'
     const fetch = mockApi(t, async () => Response.json([]), '  https://api.example:8443/tasks///\n');
     await client.listTodos();
     await client.setTodoDone(12, false);
-    await client.editTodo(12, task);
+    await client.editTodo(12, { ...task, priority: 1, dueDate: '2027-01-15' });
     assert.equal(fetch.mock.calls[0].arguments[0], 'https://api.example:8443/tasks/todos');
     assert.deepEqual(fetch.mock.calls[1].arguments, ['https://api.example:8443/tasks/todos/12/done', {
         method: 'PATCH',
@@ -124,12 +130,12 @@ test('custom public URL preserves the base path and normalizes trailing slashes'
     assert.deepEqual(fetch.mock.calls[2].arguments, ['https://api.example:8443/tasks/todos/12', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: '{"name":"Read","description":"","priority":3}'
+        body: '{"name":"Read","description":"","priority":1,"dueDate":"2027-01-15"}'
     }]);
 });
 
 test('edit exposes ProblemDetail and rejects an incompatible success', async t => {
-    const errors = [{ field: 'name', message: 'Name must not be blank.' }];
+    const errors = [{ field: 'dueDate', message: 'Due date must be between 1000-01-01 and 9999-12-31.' }];
     const responses = [
         Response.json({ code: 'VALIDATION_ERROR', errors }, {
             status: 400, headers: { 'Content-Type': 'application/problem+json' }
@@ -168,4 +174,51 @@ test('a missing public config can be retried without calling the API with a fall
     const api = mockApi(t, async () => Response.json([]));
     assert.deepEqual(await client.listTodos(), []);
     assert.equal(api.mock.calls[0].arguments[0], base);
+});
+
+
+test('GET accepts optional dates and trusts the backend overdue flag', async t => {
+    const rows = [
+        { ...task, dueDate: '9999-12-31', overdue: true },
+        { ...task, id: 13, dueDate: '2000-02-29', overdue: false },
+        { ...task, id: 14, done: true, dueDate: '1000-01-01' },
+        { ...task, id: 15 }
+    ];
+    respond(t, Response.json(rows));
+    assert.deepEqual(await listTodos(), rows);
+});
+
+for (const [label, changes] of [
+    ['missing dueDate', { dueDate: undefined }],
+    ['missing overdue', { overdue: undefined }],
+    ['non-boolean overdue', { overdue: 0 }],
+    ['null overdue', { overdue: null }],
+    ['impossible date', { dueDate: '1900-02-29' }],
+    ['below supported range', { dueDate: '0999-12-31' }],
+    ['expanded year', { dueDate: '10000-01-01' }],
+    ['date with time', { dueDate: '2027-01-15T00:00:00Z' }],
+    ['empty date', { dueDate: '' }],
+    ['numeric date', { dueDate: 20270115 }]
+]) {
+    test('GET rejects a task with ' + label, async t => {
+        respond(t, Response.json([task, { ...task, id: 13, ...changes }]));
+        await assert.rejects(listTodos(), { code: 'INVALID_RESPONSE', status: 200 });
+    });
+}
+
+test('civil date validation handles calendar boundaries without an instant', () => {
+    for (const date of ['1000-01-01', '1582-10-10', '2000-02-29', '2024-02-29', '9999-12-31']) {
+        assert.equal(isIsoDate(date), true, date);
+    }
+    for (const date of ['0999-12-31', '1900-02-29', '2100-02-29', '2027-04-31', '2027-00-01',
+        '2027-01-00', '2027-01-32', '2027-13-01', '2027-1-01', ' 2027-01-01', '2027-01-01\n']) {
+        assert.equal(isIsoDate(date), false, date);
+    }
+});
+
+test('civil date formatting preserves its day and year', () => {
+    assert.equal(formatDueDate('2027-01-14'), '14 Jan 2027');
+    assert.equal(formatDueDate('1000-01-01'), '1 Jan 1000');
+    assert.equal(formatDueDate('2000-02-29'), '29 Feb 2000');
+    assert.equal(formatDueDate('9999-12-31'), '31 Dec 9999');
 });

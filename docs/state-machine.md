@@ -39,7 +39,7 @@ Os eventos abaixo seguem o [ADR 0001](adr/0001-task-state-model.md). Consulte os
 | `PENDING` | `DELETE` | Tarefa existente. | Fim do ciclo. Remove a tarefa. |
 | `COMPLETED` | `DELETE` | Tarefa existente. | Fim do ciclo. Remove a tarefa. |
 
-`EDIT` exige uma tarefa existente e preserva seu estado de conclusão. A edição pela API abrange nome, descrição, prioridade e vencimento. O formulário visual atual edita os três primeiros campos.
+`EDIT` exige uma tarefa existente e preserva seu estado de conclusão. A edição no formulário visual e na API abrange nome, descrição, prioridade e vencimento.
 
 A exclusão encerra o ciclo de vida da tarefa e remove seu registro. Uma nova tentativa de excluir a mesma tarefa mantém o efeito da exclusão e retorna HTTP 404 com `TODO_NOT_FOUND`. O início e o fim do diagrama são marcadores conceituais.
 
@@ -60,17 +60,17 @@ stateDiagram-v2
 
 A tarefa está atrasada quando `done` é `false`, há vencimento e a data de vencimento é estritamente anterior à data atual. Uma tarefa com vencimento hoje ainda está no prazo. Uma tarefa concluída ou sem vencimento fica fora da condição de atraso. Reabrir uma tarefa com vencimento passado volta a sujeitá-la à regra. A condição pode mudar com a passagem do tempo mesmo sem alteração no registro.
 
-O backend armazena o vencimento como `LocalDate` e deriva o indicador a cada resposta. Todas as tarefas da mesma lista usam a mesma data de referência, lida do `Clock` configurado. O padrão é `America/Maceio`. A exibição de vencimento e atraso fica no CP04.2. [ADR 0002](adr/0002-due-date-and-reference-time-zone.md)
+O backend armazena o vencimento como `LocalDate` e deriva o indicador a cada resposta. Todas as tarefas da mesma lista usam a mesma data de referência, lida do `Clock` configurado. O padrão é `America/Maceio`. O navegador mostra a data e usa o indicador da resposta mais recente, atualizado na próxima consulta ou operação. [ADR 0002](adr/0002-due-date-and-reference-time-zone.md)
 
 ## Máquina da interface de edição
 
-O lápis abre um formulário dentro do item e foca o nome. Uma única sessão associa o ID da tarefa aos campos do formulário, que guardam o rascunho separado da lista confirmada. A descrição `null` aparece vazia e continua `null` enquanto o campo estiver vazio. Apagar uma descrição preenchida envia `""`. Os campos seguem a mesma validação de nome, descrição e prioridade da criação, e os valores são enviados sem trim.
+O lápis abre um formulário dentro do item e foca o nome. Uma única sessão associa o ID da tarefa aos campos do formulário, que guardam o rascunho separado da lista confirmada. A descrição `null` aparece vazia e continua `null` enquanto o campo estiver vazio. Apagar uma descrição preenchida envia `""`. Os campos seguem a mesma validação da criação. O vencimento usa a string ISO de data civil ou `null` quando o usuário deixa o campo vazio ou limpa o valor. Uma entrada incompleta no seletor exige correção ou limpeza explícita.
 
 Save valida e envia o rascunho. Cancel e Escape encerram a edição e descartam o rascunho. Clicar fora do editor ou no lápis da tarefa atual deixa a sessão como está.
 
-Ao selecionar outra tarefa, o navegador compara nome, descrição e prioridade do rascunho com os valores na abertura e com os dados confirmados mais recentes. Se o rascunho corresponde a qualquer um deles, a troca dispensa PATCH. Caso contrário, a troca usa a mesma validação e salvamento de Save. Só o sucesso abre o editor de destino, usando os dados confirmados pelo servidor. Uma falha descarta o pedido de troca e mantém a sessão. Se o destino sumiu após o sucesso, a interface informa a ausência e mantém a gravação confirmada.
+Ao selecionar outra tarefa, o navegador compara nome, descrição, prioridade e vencimento do rascunho com os valores na abertura e com os dados confirmados mais recentes. Se o rascunho corresponde a qualquer um deles, a troca dispensa PATCH. Caso contrário, a troca usa a mesma validação e salvamento de Save. Só o sucesso abre o editor de destino, usando os dados confirmados pelo servidor. Uma falha descarta o pedido de troca e mantém a sessão. Se o destino sumiu após o sucesso, a interface informa a ausência e mantém a gravação confirmada.
 
-Criar, concluir, reabrir, excluir outra tarefa e atualizar a lista são operações independentes. A própria tarefa em edição pode mudar de estado de conclusão. Sua exclusão fica indisponível. As operações independentes preservam os campos e os erros do editor e não mudam seu estado para `SAVING`. Enquanto qualquer requisição está em andamento, a página desabilita os controles pertinentes, inclusive campos, Save e Cancel. Após salvar ou cancelar, o foco volta ao lápis da tarefa pelo ID ou ao nome de criação se a tarefa tiver desaparecido. Numa troca bem-sucedida, o foco vai para o nome da tarefa de destino.
+Criar, concluir, reabrir, excluir outra tarefa e atualizar a lista são operações independentes. A própria tarefa em edição pode mudar de estado de conclusão. Sua exclusão fica indisponível. As operações independentes preservam os campos, inclusive o rascunho de vencimento, e os erros do editor e não mudam seu estado para `SAVING`. Enquanto qualquer requisição está em andamento, a página desabilita os controles pertinentes, inclusive campos, Save e Cancel. Após salvar ou cancelar, o foco volta ao lápis da tarefa pelo ID ou ao nome de criação se a tarefa tiver desaparecido. Numa troca bem-sucedida, o foco vai para o nome da tarefa de destino.
 
 A interface só aceita uma resposta de edição que contenha uma lista válida com a tarefa editada. Falhas mantêm a lista confirmada, o rascunho e o editor aberto. Refresh list faz um GET sem repetir o PATCH. A lista recebida pode confirmar uma escrita cuja resposta se perdeu. O formulário permanece com os dados digitados. Quando a tarefa já não existe, o editor continua visível para que o usuário possa copiar ou cancelar o rascunho. Save e troca ficam indisponíveis até resolver essa sessão. As ações independentes continuam disponíveis.
 

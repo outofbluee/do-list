@@ -77,6 +77,10 @@ async function test(page, frontend, api) {
     await name.press('Tab');
     await description.press('Tab');
     await priority.press('Tab');
+    const dueDate = page.locator('#input-new-todo-due-date');
+    assert.ok(await dueDate.evaluate(el => el === document.activeElement));
+    await dueDate.press('Tab');
+    await page.locator('.content--add-todo .clear-due-date').press('Tab');
     await submit.press('Tab');
     assert.ok(await check.evaluate(el => el === document.activeElement));
     await page.keyboard.press('Space');
@@ -169,6 +173,7 @@ async function test(page, frontend, api) {
     await idle();
     assert.equal(await titles.count(), 0);
     await testEditing(page, api, requests, markup);
+    await testDueDates(page, api, requests);
     assert.ok(!requests.some(r => r.method() === 'PUT'));
     assert.deepEqual(errors, []);
     console.log('Passed', requests.map(r => r.method()).join(' '));
@@ -180,7 +185,7 @@ async function testEditing(page, api, requests, markup) {
     const createName = createForm.getByRole('textbox', { name: 'Todo name', exact: true });
     const createDescription = createForm.getByRole('textbox', { name: 'Todo description' });
     const createPriority = createForm.getByRole('combobox');
-    const create = createForm.getByRole('button');
+    const create = createForm.getByRole('button', { name: 'Create todo' });
     const editor = page.getByRole('form', { name: 'Edit task' });
     const name = editor.getByRole('textbox', { name: 'Name', exact: true });
     const description = editor.getByRole('textbox', { name: 'Description' });
@@ -492,6 +497,210 @@ async function testEditing(page, api, requests, markup) {
     assert.ok(await focused(editButton(legacyName)));
 }
 
+async function testDueDates(page, api, requests) {
+    const past = '1904-02-29';
+    const future = '9990-12-31';
+    const later = '9991-01-01';
+    const createForm = page.locator('.content--add-todo');
+    const createName = page.locator('#input-new-todo-name');
+    const createDate = createForm.getByLabel('Due date', { exact: true });
+    const create = createForm.getByRole('button', { name: 'Create todo' });
+    const editor = page.getByRole('form', { name: 'Edit task' });
+    const name = editor.getByRole('textbox', { name: 'Name', exact: true });
+    const date = editor.getByLabel('Due date', { exact: true });
+    const save = editor.getByRole('button', { name: 'Save' });
+    const refresh = page.getByRole('button', { name: 'Refresh list' });
+    const edit = title => page.getByRole('button', { name: 'Edit ' + title, exact: true });
+    const row = title => page.locator('#todo-list li').filter({ has: edit(title) });
+    const done = title => page.getByRole('checkbox', { name: title, exact: true });
+    const idle = () => page.waitForSelector('#btn-new-todo:enabled');
+    const edits = () => requests.filter(request => request.method() === 'PATCH' && !request.url().endsWith('/done')).length;
+    const shownDate = title => row(title).locator('time').getAttribute('datetime');
+    const overdue = title => row(title).locator('.todo-overdue').isVisible();
+
+    assert.equal(await createDate.inputValue(), '');
+    await createName.fill('Date optional');
+    await createDate.fill('0999-12-31');
+    const beforeInvalid = requests.length;
+    await create.click();
+    assert.match(await page.locator('#due-date-error').innerText(), /valid due date/);
+    assert.equal(requests.length, beforeInvalid);
+    await createForm.getByRole('button', { name: 'Clear due date' }).click();
+    assert.equal(await createDate.inputValue(), '');
+
+    // Native segmented entry can have an empty value while a date is incomplete.
+    await createDate.press('ArrowUp');
+    assert.ok(await createDate.evaluate(input => input.validity.badInput && input.value === ''));
+    await create.click();
+    assert.match(await page.locator('#due-date-error').innerText(), /valid due date/);
+    assert.equal(requests.length, beforeInvalid);
+    await createForm.getByRole('button', { name: 'Clear due date' }).click();
+
+    await createDate.fill(past);
+    await page.route(api, route => route.fulfill({
+        status: 400, contentType: 'application/problem+json',
+        json: { code: 'VALIDATION_ERROR', errors: [{ field: 'dueDate', message: 'Rejected creation date.' }] }
+    }), { times: 1 });
+    await create.click();
+    await idle();
+    assert.equal(await page.locator('#due-date-error').innerText(), 'Rejected creation date.');
+    assert.equal(await createName.inputValue(), 'Date optional');
+    assert.equal(await createDate.inputValue(), past);
+
+    const beforeCreations = requests.filter(request => request.method() === 'POST').length;
+    for (const [title, value] of [['Date optional', ''], ['Date past', past], ['Date future', future]]) {
+        await createName.fill(title);
+        await createDate.fill(value);
+        await create.tap();
+        await idle();
+        assert.equal(await createDate.inputValue(), '');
+    }
+    assert.deepEqual(requests.filter(request => request.method() === 'POST').slice(beforeCreations)
+        .map(request => request.postDataJSON().dueDate), [null, past, future]);
+    assert.ok(!await row('Date optional').locator('.todo-due').isVisible());
+    assert.ok(!await overdue('Date optional'));
+    assert.equal(await shownDate('Date past'), past);
+    assert.equal(await row('Date past').locator('time').innerText(), '29 Feb 1904');
+    assert.ok(await overdue('Date past'));
+    assert.equal(await shownDate('Date future'), future);
+    assert.ok(!await overdue('Date future'));
+
+    for (const checked of [true, false]) {
+        await done('Date past').click();
+        await idle();
+        assert.equal(await shownDate('Date past'), past);
+        assert.equal(await overdue('Date past'), !checked);
+        assert.deepEqual(requests.at(-1).postDataJSON(), { done: checked });
+    }
+
+    const beforeSwitches = edits();
+    await edit('Date optional').tap();
+    assert.equal(await date.inputValue(), '');
+    await edit('Date future').click();
+    assert.equal(await date.inputValue(), future);
+    await date.fill(later);
+    await date.fill(future);
+    await edit('Date optional').click();
+    assert.equal(edits(), beforeSwitches);
+
+    // A partial date cannot be mistaken for an unchanged null on switch.
+    await date.press('ArrowUp');
+    assert.ok(await date.evaluate(input => input.validity.badInput && input.value === ''));
+    await edit('Date future').click();
+    assert.equal(await name.inputValue(), 'Date optional');
+    assert.match(await editor.locator('#edit-due-date-error').innerText(), /valid due date/);
+    assert.equal(edits(), beforeSwitches);
+    await editor.getByRole('button', { name: 'Clear due date' }).click();
+
+    await date.fill(later);
+    await edit('Date future').click();
+    await idle();
+    assert.equal(await name.inputValue(), 'Date future');
+    assert.equal(await shownDate('Date optional'), later);
+    assert.equal(edits(), beforeSwitches + 1);
+    await date.fill(past);
+    await date.press('Escape');
+    assert.equal(await shownDate('Date future'), future);
+    assert.equal(edits(), beforeSwitches + 1);
+
+    await edit('Date past').tap();
+    const path = api + '/' + await row('Date past').getAttribute('data-id');
+    await date.fill(later);
+    for (const title of ['Date future', 'Date past']) {
+        for (const checked of [true, false]) {
+            await done(title).click();
+            await idle();
+            assert.equal(await done(title).getAttribute('aria-checked'), String(checked));
+            assert.equal(await date.inputValue(), later);
+            assert.equal(await shownDate('Date past'), past);
+        }
+    }
+    await refresh.click();
+    await idle();
+    const confirmed = await (await page.request.get(api, { maxRedirects: 0 })).json();
+    assert.deepEqual(await page.locator('.todo-title').allTextContents(), confirmed.map(task => task.name));
+    assert.equal(await date.inputValue(), later);
+    assert.ok(await overdue('Date past'));
+    assert.equal(edits(), beforeSwitches + 1);
+
+    await page.route(path, route => route.fulfill({
+        status: 400, contentType: 'application/problem+json',
+        json: { code: 'VALIDATION_ERROR', errors: [{ field: 'dueDate', message: 'Rejected due date.' }] }
+    }), { times: 1 });
+    await edit('Date future').click();
+    await idle();
+    assert.equal(await name.inputValue(), 'Date past');
+    assert.equal(await date.inputValue(), later);
+    assert.equal(await editor.locator('#edit-due-date-error').innerText(), 'Rejected due date.');
+    assert.equal(await page.locator('#due-date-error').textContent(), '');
+
+    await page.route(path + '/done', route => route.abort(), { times: 1 });
+    await done('Date past').click();
+    await idle();
+    assert.equal(await date.inputValue(), later);
+    assert.equal(await editor.locator('#edit-due-date-error').innerText(), 'Rejected due date.');
+
+    const incompatible = confirmed.map(task => ({ ...task, overdue: undefined }));
+    await page.route(path, route => route.fulfill({ json: incompatible }), { times: 1 });
+    await save.click();
+    await idle();
+    assert.match(await editor.locator('.edit-status').innerText(), /unexpected response/);
+    assert.equal(await date.inputValue(), later);
+    assert.equal(await shownDate('Date past'), past);
+
+    await page.route(path, async route => {
+        const result = await route.fetch({ maxRedirects: 0 });
+        assert.equal(result.status(), 200);
+        await route.abort();
+    }, { times: 1 });
+    const beforeLost = edits();
+    await save.click();
+    await idle();
+    assert.match(await editor.locator('.edit-status').innerText(), /may have been saved/);
+    assert.equal(await shownDate('Date past'), past);
+    await date.fill(future);
+    await refresh.click();
+    await idle();
+    assert.equal(await shownDate('Date past'), later);
+    assert.equal(await date.inputValue(), future);
+    assert.ok(!await overdue('Date past'));
+    assert.equal(edits(), beforeLost + 1);
+
+    await done('Date past').click();
+    await idle();
+    await date.fill(past);
+    await save.tap();
+    await idle();
+    assert.equal(await done('Date past').getAttribute('aria-checked'), 'true');
+    assert.equal(await shownDate('Date past'), past);
+    assert.ok(!await overdue('Date past'));
+    await edit('Date past').click();
+    await name.fill('Date renamed');
+    await save.click();
+    await idle();
+    assert.equal(requests.at(-1).postDataJSON().dueDate, past);
+
+    await edit('Date optional').click();
+    await editor.getByRole('button', { name: 'Clear due date' }).tap();
+    await save.click();
+    await idle();
+    assert.equal(requests.at(-1).postDataJSON().dueDate, null);
+    await page.reload();
+    await idle();
+    assert.ok(!await row('Date optional').locator('.todo-due').isVisible());
+    assert.equal(await shownDate('Date renamed'), past);
+    assert.equal(await shownDate('Date future'), future);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await edit('Date renamed').tap();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await date.press('Escape');
+
+    for (const title of ['Date optional', 'Date renamed', 'Date future']) {
+        await row(title).getByRole('button', { name: 'Delete ' + title, exact: true }).click();
+        await idle();
+    }
+}
+
 async function testMouseActions(page, frontend) {
     await page.goto(frontend);
     await page.waitForSelector('#btn-new-todo:enabled');
@@ -526,7 +735,7 @@ async function testMouseActions(page, frontend) {
 async function run() {
     const root = resolve(__dirname, '../..');
     const files = new Map();
-    for (const file of ['index.html', 'style.css', 'api.js', 'config.js', 'script.js', 'assets/favicon.ico']) {
+    for (const file of ['index.html', 'style.css', 'api.js', 'config.js', 'dates.js', 'script.js', 'assets/favicon.ico']) {
         const type = { html: 'text/html', js: 'text/javascript', css: 'text/css', ico: 'image/x-icon' };
         files.set('/' + file, [type[file.split('.').pop()], readFileSync(resolve(root, 'todolist-frontend', file))]);
     }

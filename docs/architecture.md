@@ -60,13 +60,15 @@ O `GlobalExceptionHandler` estende o handler padrão do Spring MVC para definir 
 
 ### Comunicação da interface
 
-O navegador carrega módulos ES nativos. A criação envia nome, descrição e prioridade com P3 inicial. A validação conta unidades UTF-16 como `String.length()` e reproduz os espaços de `Character.isWhitespace` do Java 21. O nome e a descrição de criação usam campos de uma linha. Na edição, a descrição usa uma área de texto que aceita quebras de linha. O código não corta espaços nem trunca valores.
+O navegador carrega módulos ES nativos. A criação envia nome, descrição, prioridade com P3 inicial e vencimento opcional. A validação conta unidades UTF-16 como `String.length()` e reproduz os espaços de `Character.isWhitespace` do Java 21. O nome e a descrição de criação usam campos de uma linha. Na edição, a descrição usa uma área de texto que aceita quebras de linha. O código não corta espaços nem trunca valores.
 
-O cliente envia apenas `{"done":true}` ou `{"done":false}` no PATCH de conclusão. O PUT temporário foi removido após a verificação dessa migração. Na edição inline, o cliente envia nome, descrição e prioridade por `PATCH /todos/{id}`. Save e a troca com alterações usam o mesmo salvamento. As operações independentes atualizam a lista na ordem recebida e reposicionam o editor pelo ID, preservando seu rascunho. A [máquina de edição](state-machine.md#máquina-da-interface-de-edição) descreve a detecção de alterações, o bloqueio durante requisições e a recuperação após erro.
+O cliente envia apenas `{"done":true}` ou `{"done":false}` no PATCH de conclusão. O PUT temporário foi removido após a verificação dessa migração. Na edição inline, o cliente envia nome, descrição, prioridade e vencimento por `PATCH /todos/{id}`. Save e a troca com alterações usam o mesmo salvamento. As operações independentes atualizam a lista na ordem recebida e reposicionam o editor pelo ID, preservando seu rascunho. A [máquina de edição](state-machine.md#máquina-da-interface-de-edição) descreve a detecção de alterações, o bloqueio durante requisições e a recuperação após erro.
 
-O cliente atual aceita listas com os novos campos, porém ainda não os usa na interface. Uma edição iniciada pelo cliente do CP03 omite `dueDate` e apaga um vencimento existente. Isso também vale para a gravação ao trocar de editor. A implantação sobre dados pessoais com vencimento deve aguardar a integração visual e a regressão do CP04.
+O cliente atualizado sempre inclui `dueDate` na criação e na edição, como data ISO ou `null`. Isso resolve a incompatibilidade transitória do CP04.1. Clientes anteriores ainda podem limpar o vencimento ao omitir o campo no PATCH.
 
-O módulo HTTP verifica o status, o tipo de conteúdo, o array e os tipos necessários à exibição. Aceita descrição nula ou vazia e mantém a ordem recebida, sem reaplicar limites de entrada a registros antigos. A [máquina de comunicação](state-machine.md#comunicação-da-interface) mantém os dados confirmados enquanto aguarda uma resposta válida.
+Os formulários usam um seletor de data nativo e um controle para limpar o vencimento. O módulo `dates.js` compartilha a validação de calendário e faixa entre os formulários e a leitura da lista. A lista formata a data civil como `14 Jan 2027`, usando seus componentes textuais, e indica Overdue conforme `overdue` recebido. O indicador passa a refletir a virada do dia quando a página recebe uma nova resposta da API, por exemplo ao recarregar ou executar uma operação.
+
+O módulo HTTP verifica o status, o tipo de conteúdo, o array e os tipos necessários à exibição. Exige vencimento válido ou nulo e indicador de atraso booleano. Aceita descrição nula ou vazia e mantém a ordem recebida, sem reaplicar os limites de nome, descrição e prioridade a registros antigos. A [máquina de comunicação](state-machine.md#comunicação-da-interface) mantém os dados confirmados enquanto aguarda uma resposta válida.
 
 A interface clona um template com SVG estático e usa `textContent` para dados e mensagens. Em dispositivos com mouse e hover, lápis e lixeira aparecem com o ponteiro ou com foco dentro da tarefa, mantendo seu espaço no layout. Em toque ou sem hover, ficam visíveis. Save e Cancel permanecem visíveis no editor. Os botões nativos têm foco visível. A conclusão informa seu estado por `aria-checked`. A região de status anuncia carregamento e falhas.
 
@@ -106,7 +108,7 @@ A [estratégia de testes](testing.md) relaciona as suítes Java e JavaScript, a 
 
 ## Arquitetura planejada (TO-BE)
 
-O desenho mantém um frontend web, uma API e um banco relacional. A interface oferecerá gerenciamento de vencimentos e indicação de atraso. A API exigirá autenticação para as operações protegidas. A interface usará o vencimento armazenado e o indicador derivado pela API, conforme a [máquina de estados](state-machine.md).
+O desenho mantém um frontend web, uma API e um banco relacional. A interface usa o vencimento armazenado e o indicador derivado pela API, conforme a [máquina de estados](state-machine.md). A API exigirá autenticação para as operações protegidas.
 
 ```mermaid
 flowchart LR

@@ -20,6 +20,13 @@
                 <option value="2">P2</option>
                 <option value="3" selected>P3</option>
             </select>
+            <div class="due-date-controls">
+                <label>Due date
+                    <input id="input-new-todo-due-date" type="date" min="1000-01-01" max="9999-12-31"
+                           aria-describedby="due-date-error">
+                </label>
+                <button type="button" class="clear-due-date" aria-label="Clear due date">Clear</button>
+            </div>
             <button id="btn-new-todo" type="submit" aria-label="Create todo" title="Click to create a new todo">
                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-plus-lg" viewBox="0 0 16 16">
                    <path fill-rule="evenodd" d="M8 2a.5.5 0 0 1 .5.5v5h5a.5.5 0 0 1 0 1h-5v5a.5.5 0 0 1-1 0v-5h-5a.5.5 0 0 1 0-1h5v-5A.5.5 0 0 1 8 2"/>
@@ -32,6 +39,7 @@
                 <div id="name-error"></div>
                 <div id="description-error"></div>
                 <div id="priority-error"></div>
+                <div id="due-date-error"></div>
             </div>
             <button id="refresh" hidden>Refresh list</button>
             <ul id="todo-list"></ul>
@@ -50,6 +58,7 @@
                     <div class="todo-meta">
                         <span class="priority-badge"></span>
                         <span class="todo-description"></span>
+                        <span class="todo-due" hidden>Due <time></time><span class="todo-overdue" hidden> · Overdue</span></span>
                     </div>
                 </div>
             </div>
@@ -87,6 +96,14 @@
                 </select>
             </label>
             <span id="edit-priority-error" class="edit-field-error"></span>
+            <div class="due-date-controls">
+                <label>Due date
+                    <input type="date" name="dueDate" min="1000-01-01" max="9999-12-31"
+                           aria-describedby="edit-due-date-error">
+                </label>
+                <button type="button" class="clear-due-date" aria-label="Clear due date">Clear</button>
+            </div>
+            <span id="edit-due-date-error" class="edit-field-error"></span>
             <p class="edit-unavailable" hidden>This task no longer exists. You can copy your draft or cancel.</p>
             <div class="edit-status" role="status"></div>
             <div class="todo-actions">

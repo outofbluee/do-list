@@ -34,7 +34,7 @@ O CP02.5 migrou a conclusão para `PATCH /todos/{id}/done`, removeu o PUT legado
 | Subetapa | Situação |
 | --- | --- |
 | CP04.1 — Domain Model & REST API | Concluído |
-| CP04.2 — Frontend Integration | Planejado |
+| CP04.2 — Frontend Integration | Concluído |
 | CP04.3 — Regression & Documentation | Planejado |
 
 ## Encerramento proposto do CP02

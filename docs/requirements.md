@@ -15,8 +15,8 @@ O CP00 documenta o estado do projeto e o planejamento. Consulte a [arquitetura](
 | RF-05 | Reabrir tarefas. | A interface envia `done = false` no mesmo PATCH. |
 | RF-06 | Definir prioridades. | Disponível na criação e na edição, com opções P1 a P3. O backend exige um inteiro nessa faixa na criação e na edição. |
 | RF-07 | Editar nome, descrição e prioridade. | Disponível na própria lista para tarefas pendentes e concluídas, por `PATCH /todos/{id}`. A interface preserva o rascunho após falhas e permite cancelar. |
-| RF-08 | Definir, alterar e remover a data de vencimento. | Disponível pela API. Integração visual planejada no CP04.2. |
-| RF-09 | Identificar tarefas atrasadas. | A API retorna `overdue` calculado. Indicação na interface planejada no CP04.2. |
+| RF-08 | Definir, alterar e remover a data de vencimento. | Disponível nos formulários de criação e edição. O vencimento é opcional e pode ser removido. |
+| RF-09 | Identificar tarefas atrasadas. | A lista indica Overdue conforme o valor calculado pela API. |
 | RF-10 | Proteger o acesso ao sistema por autenticação. | Planejado. |
 
 ## Requisitos não funcionais
