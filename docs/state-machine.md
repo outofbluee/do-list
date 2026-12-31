@@ -62,9 +62,11 @@ A tarefa está atrasada quando `done` é `false`, há vencimento e a data de ven
 
 O backend armazena o vencimento como `LocalDate` e deriva o indicador a cada resposta. Todas as tarefas da mesma lista usam a mesma data de referência, lida do `Clock` configurado. O padrão é `America/Maceio`. O navegador mostra a data e usa o indicador da resposta mais recente, atualizado na próxima consulta ou operação. [ADR 0002](adr/0002-due-date-and-reference-time-zone.md)
 
+A [regressão temporal](testing.md#suítes-locais) fixa o Clock para testar a mesma data em fusos diferentes e a passagem de um segundo pela meia-noite. A regressão integrada confere a coerência do atraso com a data de referência em cada resposta.
+
 ## Máquina da interface de edição
 
-O lápis abre um formulário dentro do item e foca o nome. Uma única sessão associa o ID da tarefa aos campos do formulário, que guardam o rascunho separado da lista confirmada. A descrição `null` aparece vazia e continua `null` enquanto o campo estiver vazio. Apagar uma descrição preenchida envia `""`. Os campos seguem a mesma validação da criação. O vencimento usa a string ISO de data civil ou `null` quando o usuário deixa o campo vazio ou limpa o valor. Uma entrada incompleta no seletor exige correção ou limpeza explícita.
+O lápis abre um formulário dentro do item e foca o nome. Uma única sessão associa o ID da tarefa aos campos do formulário, que guardam o rascunho separado da lista confirmada. O rascunho pertence à página e é descartado quando ela é recarregada. Outras abas ou clientes podem confirmar alterações durante a edição. A descrição `null` aparece vazia e continua `null` enquanto o campo estiver vazio. Apagar uma descrição preenchida envia `""`. Os campos seguem a mesma validação da criação. O vencimento usa a string ISO de data civil ou `null` quando o usuário deixa o campo vazio ou limpa o valor. Uma entrada incompleta no seletor exige correção ou limpeza explícita.
 
 Save valida e envia o rascunho. Cancel e Escape encerram a edição e descartam o rascunho. Clicar fora do editor ou no lápis da tarefa atual deixa a sessão como está.
 

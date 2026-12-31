@@ -38,6 +38,16 @@ O Compose entrega apenas as variáveis usadas em cada serviço. O healthcheck ex
 - **Volume existente.** Confirme o nome do banco persistido e faça um backup antes de alterar contas. A inicialização da imagem e o script de privilégios só são executados em um volume vazio. O proprietário deve verificar se a conta da aplicação já existe ou provisioná-la via sessão administrativa, com os mesmos privilégios acima, limitados ao banco do DO List. Configure o Compose com a conta e a senha efetivas. A rotação da conta administrativa e a revisão de concessões antigas, inclusive eventual acesso remoto, também exigem ação administrativa. O volume `mysql_data` permanece disponível entre recriações.
 - **Reinicialização deliberada.** Somente com autorização do proprietário, confirme o projeto e o volume de destino e faça backup do que deve ser preservado. `docker compose down -v` apaga os dados do volume associado ao projeto. Na próxima subida, a imagem inicializará o banco a partir da configuração atual.
 
+## Atualização do ambiente pessoal após aprovação do CP04
+
+1. Abra a raiz usada para iniciar o ambiente pessoal. Confirme o contexto com `docker context show` e identifique o projeto com `docker compose ls`. Use a mesma seleção de arquivos, projeto e arquivo de ambiente da execução original.
+2. Valide a configuração com `docker compose -p <projeto> config --quiet` e confira os serviços com `docker compose -p <projeto> ps -a`. Identifique o contêiner MySQL com `docker compose -p <projeto> ps -a -q mysql`. Confira em `docker inspect --format '{{range .Mounts}}{{if eq .Destination "/var/lib/mysql"}}{{.Name}}{{end}}{{end}}' <contêiner>` o volume associado ao diretório de dados.
+3. Antes da mudança de esquema, recomenda-se gerar um backup consistente do banco, guardar a cópia em local protegido e verificar a restauração em um ambiente separado. Use a conta e o procedimento de backup já adotados pelo proprietário.
+4. Com o projeto e o volume confirmados, execute `docker compose -p <projeto> up -d --build backend frontend` para aplicar o backend e os arquivos estáticos atualizados. Preserve o volume identificado durante toda a operação. O backend usa os privilégios da conta da aplicação para adicionar a coluna `due_date`.
+5. Confira `docker compose -p <projeto> ps`, revise localmente os logs de inicialização com `docker compose -p <projeto> logs --tail=100 backend frontend` e verifique o mesmo volume montado no MySQL. Abra o frontend e confira a lista anterior, uma tarefa com vencimento e a resposta da API após recarregar.
+
+A [regressão de esquema](testing.md#evolução-do-esquema-do-cp03) usa uma tabela e dados descartáveis para verificar a alteração aditiva. Histórico de mudanças, mudanças destrutivas e restauração do banco pessoal exigem procedimento próprio.
+
 ## Backend fora do Compose
 
 Com Java 21, forneça ao processo Spring as três variáveis `SPRING_DATASOURCE_*` da tabela, usando as credenciais da aplicação. Com o MySQL local publicado na porta padrão do Compose, a URL é `jdbc:mysql://127.0.0.1:3307/todolist`. Configure `SERVER_PORT=8090` se quiser usar o endereço público padrão do frontend.

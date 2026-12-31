@@ -8,7 +8,7 @@ Cada checkpoint segue o [processo de desenvolvimento](development-workflow.md). 
 | CP01 — Rebranding | Concluído | Alinhar o nome DO List nas referências do projeto, confirmar a URL oficial e documentar a seleção de modelo e esforço para tarefas do Codex. |
 | CP02 — Technical Foundation | Concluído | Estabelecer a base para evolução da API, com validação de entradas, configuração de ambiente, tratamento de erros e testes relevantes. Preservar os fluxos existentes. |
 | CP03 — Task Editing | Concluído | Integrar a interface de edição ao PATCH de nome, descrição e prioridade para tarefas pendentes e concluídas. Preservar `done` e tratar falhas na interface. |
-| CP04 — Due Dates | Em andamento | Definir a representação e o fuso de referência do vencimento. Permitir definir, alterar e remover a data, aceitar datas passadas e identificar atraso pela regra derivada. |
+| CP04 — Due Dates | Em andamento, aguardando aprovação final | Definir a representação e o fuso de referência do vencimento. Permitir definir, alterar e remover a data, aceitar datas passadas e identificar atraso pela regra derivada. |
 | CP05 — Authentication & Security | Planejado | Definir e implementar a estratégia de autenticação. Proteger credenciais e revisar controles de acesso, CORS e renderização de conteúdo fornecido pelo usuário. |
 | CP06 — Production Readiness | Planejado | Preparar configuração de produção, confirmar a escolha do banco, preservar a execução por Docker, definir a estratégia de migração de esquema e verificar a persistência dos dados após reinicializações. |
 | CP07 — Cloud Deployment | Planejado | Comparar hospedagem conjunta e separada, priorizar opções gratuitas e publicar a aplicação com autenticação e persistência verificadas. |
@@ -35,7 +35,11 @@ O CP02.5 migrou a conclusão para `PATCH /todos/{id}/done`, removeu o PUT legado
 | --- | --- |
 | CP04.1 — Domain Model & REST API | Concluído |
 | CP04.2 — Frontend Integration | Concluído |
-| CP04.3 — Regression & Documentation | Planejado |
+| CP04.3 — Regression & Documentation | Aguardando revisão |
+
+## Encerramento proposto do CP04
+
+RF-08 e RF-09 cobrem vencimento opcional, data civil e atraso derivado. A revisão reúne a evolução aditiva do esquema, os contratos de data e os fluxos de edição herdados do CP03. As suítes Java e JavaScript passaram na validação inicial. A retomada confirmou as regressões no Chrome com H2 e no Compose com MySQL e Nginx, incluindo a recriação e a limpeza do projeto descartável. Os resultados e os limites constam na [regressão](testing.md#resultado-do-cp043).
 
 ## Encerramento proposto do CP02
 

@@ -41,6 +41,8 @@ cd do-list
 
 ## Executando a aplicação
 
+Para atualizar um ambiente existente após a aprovação do CP04, siga o [procedimento de atualização com preservação do volume](docs/configuration.md#atualização-do-ambiente-pessoal-após-aprovação-do-cp04).
+
 Para um ambiente novo, copie `.env.example` para `.env` e preencha as duas senhas obrigatórias. Se já houver um volume MySQL, siga primeiro as instruções para [volumes existentes](docs/configuration.md#mysql-e-volumes).
 
 Na raiz do projeto, valide e inicie os serviços.
@@ -57,6 +59,8 @@ O Docker irá criar automaticamente:
 * Frontend
 
 ## Acessando a aplicação
+
+Esta versão funciona sem autenticação e foi configurada para uso local. A lista atualiza o indicador Overdue quando recebe uma nova resposta da API.
 
 | Serviço | Endereço no host | Porta interna do contêiner |
 | --- | --- | --- |
@@ -94,3 +98,4 @@ O volume do MySQL permanece após esse comando. Consulte a [configuração de vo
 - [Roadmap](docs/roadmap.md)
 - [Processo de desenvolvimento](docs/development-workflow.md)
 - [ADR 0001 — Modelo de conclusão de tarefas](docs/adr/0001-task-state-model.md)
+- [ADR 0002 — Vencimento como data civil](docs/adr/0002-due-date-and-reference-time-zone.md)

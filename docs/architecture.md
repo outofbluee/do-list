@@ -25,6 +25,7 @@ flowchart LR
 | `todolist-frontend/index.html` | Estrutura a lista e os formulários de criação e edição inline. |
 | `todolist-frontend/style.css` | Define layout, estilos, indicador de conclusão e cores de prioridade. |
 | `todolist-frontend/api.js` | Usa a URL carregada por `config.js` a partir de `api-url.txt` e centraliza o `fetch`, a leitura de erros e a verificação das listas JSON. |
+| `todolist-frontend/dates.js` | Compartilha validação e formatação de datas civis com os módulos publicados no Nginx. |
 | `todolist-frontend/script.js` | Registra eventos, compartilha a validação dos formulários, controla operações e edições e renderiza a lista confirmada. |
 | `TodolistApplication` | Inicializa a aplicação Spring Boot. |
 | `TodoController` | Expõe `/todos`, valida os DTOs de entrada com Jakarta Validation, passa os campos validados ao service e converte as entidades retornadas em DTOs de resposta. A política CORS dessas rotas é definida por `TodoCorsConfiguration`. |
@@ -86,7 +87,7 @@ A consulta ordenada após a mutação participa da mesma transação. O flush au
 | `backend` | Build em duas etapas com Temurin 21 JDK e JRE. | `8090 → 8080` | O Maven Wrapper empacota o JAR com `-DskipTests`. O Compose aguarda o healthcheck do MySQL. |
 | `mysql` | `mysql:8`. | `3307 → 3306` | Banco padrão `todolist`, volume `mysql_data` em `/var/lib/mysql` e healthcheck com `SELECT 1` pela conta da aplicação. |
 
-O Compose deriva a URL JDBC do banco configurado e fornece ao Spring Boot as propriedades nativas do datasource. O backend usa uma conta MySQL com permissões de leitura, escrita e atualização de esquema restritas ao seu banco. O Hibernate mantém `ddl-auto=update` até a definição da estratégia de migração no CP06. A coluna `due_date` admite `NULL`, para que registros antigos permaneçam sem vencimento. A evolução de um esquema MySQL anterior com `ddl-auto=update` será testada no CP04.3. O volume nomeado preserva os dados durante a recriação dos serviços. O endereço público da API e as origens CORS são [configuráveis por ambiente](configuration.md).
+O Compose deriva a URL JDBC do banco configurado e fornece ao Spring Boot as propriedades nativas do datasource. O backend usa uma conta MySQL com permissões de leitura, escrita e atualização de esquema restritas ao seu banco. O Hibernate mantém `ddl-auto=update` até a definição da estratégia de migração no CP06. A coluna `due_date` admite `NULL`, para que registros antigos permaneçam sem vencimento. O [cenário de evolução](testing.md#evolução-do-esquema-do-cp03) aplica ao MySQL descartável o DDL exportado do CP03 e inicia o backend atualizado sobre o mesmo volume. A comparação cobre uma alteração aditiva com registros sintéticos. A estratégia formal para mudanças de esquema e recuperação fica no CP06. O volume nomeado preserva os dados durante a recriação dos serviços. O endereço público da API e as origens CORS são [configuráveis por ambiente](configuration.md).
 
 ### Testes existentes
 
